@@ -1,0 +1,7 @@
+{
+  "plugins": ["typescript", "oxc"],
+  "ignorePatterns": ["src/generated/**"],
+  "rules": {
+    "no-unused-vars": "error"
+  }
+}

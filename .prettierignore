@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+package-lock.json
+apps/api/src/generated/
+enterprise_knowledge_assistant_implementation_plan.md
+

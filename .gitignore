@@ -5,6 +5,10 @@ node_modules/
 dist/
 build/
 coverage/
+*.tsbuildinfo
+
+# Personal notes
+notes.txt
 
 # Environment
 .env

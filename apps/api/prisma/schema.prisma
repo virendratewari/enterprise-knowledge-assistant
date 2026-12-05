@@ -1,0 +1,248 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum IngestionJobStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum DocumentAccessLevel {
+  READ
+  WRITE
+  ADMIN
+}
+
+enum ChatMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  memberships         Membership[]
+  uploadedDocuments   Document[]           @relation("DocumentUploader")
+  documentPermissions DocumentPermission[]
+  chatSessions        ChatSession[]
+  auditLogs           AuditLog[]
+
+  @@map("users")
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships         Membership[]
+  documents           Document[]
+  documentChunks      DocumentChunk[]
+  documentPermissions DocumentPermission[]
+  ingestionJobs       IngestionJob[]
+  chatSessions        ChatSession[]
+  auditLogs           AuditLog[]
+
+  @@map("organizations")
+}
+
+model Membership {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  membershipRoles MembershipRole[]
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@map("memberships")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  membershipRoles     MembershipRole[]
+  documentPermissions DocumentPermission[]
+
+  @@map("roles")
+}
+
+model MembershipRole {
+  id           String   @id @default(uuid()) @db.Uuid
+  membershipId String   @map("membership_id") @db.Uuid
+  roleId       String   @map("role_id") @db.Uuid
+  assignedAt   DateTime @default(now()) @map("assigned_at")
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade)
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([membershipId, roleId])
+  @@index([roleId])
+  @@map("membership_roles")
+}
+
+model Document {
+  id              String         @id @default(uuid()) @db.Uuid
+  organizationId  String         @map("organization_id") @db.Uuid
+  uploadedById    String         @map("uploaded_by_id") @db.Uuid
+  title           String
+  originalName    String         @map("original_name")
+  mimeType        String         @map("mime_type")
+  sizeBytes       Int            @map("size_bytes")
+  contentHash     String         @map("content_hash")
+  storageKey      String         @map("storage_key")
+  status          DocumentStatus @default(PENDING)
+  isRestricted    Boolean        @default(false) @map("is_restricted")
+  errorMessage    String?        @map("error_message")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  organization  Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy    User                 @relation("DocumentUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  chunks        DocumentChunk[]
+  permissions   DocumentPermission[]
+  ingestionJobs IngestionJob[]
+
+  @@unique([organizationId, contentHash])
+  @@index([organizationId, status])
+  @@index([uploadedById])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id             String                       @id @default(uuid()) @db.Uuid
+  documentId     String                       @map("document_id") @db.Uuid
+  organizationId String                       @map("organization_id") @db.Uuid
+  chunkIndex     Int                          @map("chunk_index")
+  content        String
+  tokenCount     Int                          @map("token_count")
+  embedding      Unsupported("vector(768)")?
+  metadata       Json                         @default("{}")
+  createdAt      DateTime                     @default(now()) @map("created_at")
+
+  document     Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([organizationId, documentId])
+  @@map("document_chunks")
+}
+
+model DocumentPermission {
+  id             String              @id @default(uuid()) @db.Uuid
+  documentId     String              @map("document_id") @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  userId         String?             @map("user_id") @db.Uuid
+  roleId         String?             @map("role_id") @db.Uuid
+  accessLevel    DocumentAccessLevel @default(READ) @map("access_level")
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  document     Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role?        @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, documentId])
+  @@index([userId])
+  @@index([roleId])
+  @@map("document_permissions")
+}
+
+model IngestionJob {
+  id             String             @id @default(uuid()) @db.Uuid
+  documentId     String             @map("document_id") @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  status         IngestionJobStatus @default(QUEUED)
+  attempts       Int                @default(0)
+  errorMessage   String?            @map("error_message")
+  startedAt      DateTime?          @map("started_at")
+  completedAt    DateTime?          @map("completed_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  document     Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([documentId])
+  @@map("ingestion_jobs")
+}
+
+model ChatSession {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  title          String
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages     ChatMessage[]
+
+  @@index([organizationId, userId])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id         String          @id @default(uuid()) @db.Uuid
+  sessionId  String          @map("session_id") @db.Uuid
+  role       ChatMessageRole
+  content    String
+  citations  Json?
+  tokenUsage Json?           @map("token_usage")
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("chat_messages")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  action         String
+  resourceType   String   @map("resource_type")
+  resourceId     String?  @map("resource_id")
+  metadata       Json     @default("{}")
+  ipAddress      String?  @map("ip_address")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}

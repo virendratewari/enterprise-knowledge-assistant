@@ -1,0 +1,32 @@
+# Architecture Overview
+
+## Monorepo Layout
+
+```text
+enterprise-knowledge-assistant/
+├── apps/
+│   ├── api/            # Express + TypeScript REST API
+│   └── web/            # React + TypeScript + Vite frontend
+├── packages/
+│   └── shared/         # Shared TypeScript contracts (@eka/shared)
+├── infra/
+│   ├── docker/         # Database initialization scripts
+│   └── scripts/        # Local infrastructure helpers (Docker/Podman)
+└── docs/
+    ├── api/            # Endpoint specifications
+    ├── architecture/   # System architecture & roadmap status
+    └── decisions/      # Architecture Decision Records (ADRs)
+```
+
+## Phase Implementation Checklist
+
+- [x] **Phase 1:** Project foundation (monorepo, env validation, Express API, React readiness UI, PostgreSQL + pgvector container, Ollama model verification, health/readiness endpoints, tests, README & ADR)
+- [ ] **Phase 2:** Database architecture (Prisma schema, pgvector migrations, repositories, seed data)
+- [ ] **Phase 3:** Document ingestion pipeline (upload, PDF/DOCX/TXT extraction, normalization, chunking)
+- [ ] **Phase 4:** Embedding generation (Ollama batch embedding, retries, pgvector persistence)
+- [ ] **Phase 5:** Semantic & hybrid retrieval (cosine distance + full-text search + tenant/document auth filters)
+- [ ] **Phase 6:** RAG orchestration (context assembly, grounded prompting, citations, chat persistence)
+- [ ] **Phase 7:** React frontend (auth, document library, chat UI, SSE streaming)
+- [ ] **Phase 8:** Enterprise security (JWT auth, RBAC, document permissions, rate limiting, audit logs)
+- [ ] **Phase 9:** Performance & evaluation (background workers, Recall@K/MRR eval dataset)
+- [ ] **Phase 10:** Production readiness & deployment

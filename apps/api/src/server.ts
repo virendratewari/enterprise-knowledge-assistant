@@ -1,27 +1,55 @@
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
+import { createApp } from "./app.js";
+import { getEnv } from "./config/env.js";
+import { createDatabaseHealthChecker, createDatabasePool } from "./infrastructure/db/pool.js";
+import { createOllamaClient } from "./infrastructure/ollama/client.js";
 
-const app = express();
-
-app.use(helmet());
-
-app.use(cors({
-  origin: "http://localhost:5173"
-}));
-
-app.use(express.json());
-
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Enterprise Knowledge Assistant API is running",
-    timestamp: new Date().toISOString()
-  });
+const env = getEnv();
+const pool = createDatabasePool(env.DATABASE_URL);
+const ollamaClient = createOllamaClient({
+  baseUrl: env.OLLAMA_BASE_URL,
+  embedModel: env.OLLAMA_EMBED_MODEL,
+  chatModel: env.OLLAMA_CHAT_MODEL,
+  timeoutMs: env.OLLAMA_TIMEOUT_MS,
 });
 
-const PORT = Number(process.env.PORT ?? 3000);
+const app = createApp({
+  environment: env.NODE_ENV,
+  corsOrigin: env.CORS_ORIGIN,
+  checkDatabase: createDatabaseHealthChecker(pool),
+  checkOllama: () => ollamaClient.checkHealth(),
+});
 
-app.listen(PORT, () => {
-  console.log(`API running on http://localhost:${PORT}`);
+const server = app.listen(env.PORT, () => {
+  console.log(
+    JSON.stringify({
+      level: "info",
+      message: `API listening on http://localhost:${env.PORT}`,
+      environment: env.NODE_ENV,
+      timestamp: new Date().toISOString(),
+    }),
+  );
+});
+
+async function shutdown(signal: string): Promise<void> {
+  console.log(
+    JSON.stringify({
+      level: "info",
+      message: `Received ${signal}, shutting down gracefully`,
+      timestamp: new Date().toISOString(),
+    }),
+  );
+
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
+  await pool.end();
+  process.exit(0);
+}
+
+process.on("SIGINT", () => {
+  void shutdown("SIGINT");
+});
+
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
 });

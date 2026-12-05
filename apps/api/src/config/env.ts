@@ -1,0 +1,57 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
+import { z } from "zod";
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  CORS_ORIGIN: z.string().min(1).default("http://localhost:5173"),
+  DATABASE_URL: z.string().url("DATABASE_URL must be a valid PostgreSQL connection URL"),
+  OLLAMA_BASE_URL: z.string().url().default("http://localhost:11434"),
+  OLLAMA_EMBED_MODEL: z.string().min(1).default("nomic-embed-text"),
+  OLLAMA_CHAT_MODEL: z.string().min(1).default("qwen2.5-coder:14b"),
+  OLLAMA_EMBED_DIMENSION: z.coerce.number().int().positive().default(768),
+  OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(10000),
+});
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+/**
+ * Resolves and loads the nearest .env file without overriding already-set process env vars.
+ */
+export function loadDotenv(): void {
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(process.cwd(), ".env"),
+    path.resolve(currentDir, "../../../../.env"),
+    path.resolve(currentDir, "../../../.env"),
+  ];
+
+  for (const envPath of candidates) {
+    if (existsSync(envPath)) {
+      dotenv.config({ path: envPath, override: false });
+      return;
+    }
+  }
+}
+
+/**
+ * Validates raw environment variables against the application configuration schema.
+ */
+export function parseEnv(rawEnv: Record<string, string | undefined>): AppEnv {
+  const result = envSchema.safeParse(rawEnv);
+  if (!result.success) {
+    const formatted = result.error.issues
+      .map((issue) => `${issue.path.join(".") || "env"}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid environment configuration: ${formatted}`);
+  }
+  return result.data;
+}
+
+export function getEnv(): AppEnv {
+  loadDotenv();
+  return parseEnv(process.env);
+}
