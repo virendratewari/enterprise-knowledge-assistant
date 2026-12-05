@@ -7,8 +7,10 @@ build/
 coverage/
 *.tsbuildinfo
 
-# Personal notes
+# Personal notes and local reference files
 notes.txt
+AI Internal Knowledge Search by Mohammed TAYOR on Dribbble.jpg
+enterprise_knowledge_assistant_implementation_plan.md
 
 # Environment
 .env
