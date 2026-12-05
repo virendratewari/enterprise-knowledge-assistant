@@ -6,10 +6,17 @@ import { getAuthContext, type RequestContextResolver } from "../../middleware/re
 import { ValidationError } from "../../shared/errors.js";
 import { sendSuccess } from "../../shared/http.js";
 import type { DocumentService } from "./document.service.js";
+import type { IngestionService } from "../ingestion/ingestion.service.js";
 
 const documentIdParamsSchema = z.object({
   id: z.string().uuid("Document ID must be a valid UUID"),
 });
+
+const ingestBodySchema = z
+  .object({
+    force: z.boolean().optional(),
+  })
+  .optional();
 
 const uploadBodySchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
@@ -21,6 +28,7 @@ const uploadBodySchema = z.object({
 
 export interface DocumentsRouterDeps {
   documentService: DocumentService;
+  ingestionService?: IngestionService;
   resolveAuthContext: RequestContextResolver;
   maxUploadBytes: number;
 }
@@ -101,6 +109,29 @@ export function createDocumentsRouter(deps: DocumentsRouterDeps): Router {
       next(error);
     }
   });
+
+  if (deps.ingestionService) {
+    const ingestionService = deps.ingestionService;
+    router.post("/:id/ingest", async (req, res, next) => {
+      try {
+        const auth = getAuthContext(res);
+        const documentId = parseDocumentId(req.params.id);
+        const parsedBody = ingestBodySchema.safeParse(req.body);
+        if (!parsedBody.success) {
+          throw new ValidationError(
+            parsedBody.error.issues.map((issue) => issue.message).join("; "),
+          );
+        }
+
+        const result = await ingestionService.ingestDocument(auth, documentId, {
+          force: parsedBody.data?.force,
+        });
+        sendSuccess(res, 200, result);
+      } catch (error) {
+        next(error);
+      }
+    });
+  }
 
   router.delete("/:id", async (req, res, next) => {
     try {

@@ -91,3 +91,12 @@ export interface DeleteDocumentResponseData {
   deleted: true;
   documentId: string;
 }
+
+export interface IngestDocumentResponseData {
+  documentId: string;
+  jobId: string;
+  status: DocumentStatusType;
+  chunkCount: number;
+  skipped: boolean;
+  errorMessage: string | null;
+}

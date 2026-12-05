@@ -5,6 +5,7 @@ import type {
   DocumentStatus,
   IngestionJob,
   IngestionJobStatus,
+  Prisma,
   PrismaClient,
 } from "../../generated/prisma/client.js";
 
@@ -203,6 +204,114 @@ export function createDocumentRepository(prisma: PrismaClient) {
         where: { documentId, organizationId },
         orderBy: { createdAt: "desc" },
       });
+    },
+
+    async countChunksForDocument(documentId: string, organizationId: string): Promise<number> {
+      return prisma.documentChunk.count({
+        where: { documentId, organizationId },
+      });
+    },
+
+    async markIngestionProcessing(
+      documentId: string,
+      organizationId: string,
+      jobId: string,
+    ): Promise<void> {
+      const now = new Date();
+      await prisma.$transaction([
+        prisma.ingestionJob.updateMany({
+          where: { id: jobId, organizationId },
+          data: {
+            status: "PROCESSING",
+            attempts: { increment: 1 },
+            startedAt: now,
+            errorMessage: null,
+          },
+        }),
+        prisma.document.updateMany({
+          where: { id: documentId, organizationId },
+          data: {
+            status: "PROCESSING",
+            errorMessage: null,
+          },
+        }),
+      ]);
+    },
+
+    async replaceChunksAndMarkReady(params: {
+      documentId: string;
+      organizationId: string;
+      jobId: string;
+      chunks: Array<{
+        chunkIndex: number;
+        content: string;
+        tokenCount: number;
+        metadata: Prisma.InputJsonValue;
+      }>;
+    }): Promise<void> {
+      const now = new Date();
+      await prisma.$transaction(async (tx) => {
+        await tx.documentChunk.deleteMany({
+          where: {
+            documentId: params.documentId,
+            organizationId: params.organizationId,
+          },
+        });
+
+        await tx.documentChunk.createMany({
+          data: params.chunks.map((chunk) => ({
+            documentId: params.documentId,
+            organizationId: params.organizationId,
+            chunkIndex: chunk.chunkIndex,
+            content: chunk.content,
+            tokenCount: chunk.tokenCount,
+            metadata: chunk.metadata,
+          })),
+        });
+
+        await tx.ingestionJob.updateMany({
+          where: { id: params.jobId, organizationId: params.organizationId },
+          data: {
+            status: "COMPLETED",
+            errorMessage: null,
+            completedAt: now,
+          },
+        });
+
+        await tx.document.updateMany({
+          where: { id: params.documentId, organizationId: params.organizationId },
+          data: {
+            status: "READY",
+            errorMessage: null,
+          },
+        });
+      });
+    },
+
+    async markIngestionFailed(
+      documentId: string,
+      organizationId: string,
+      jobId: string,
+      errorMessage: string,
+    ): Promise<void> {
+      const now = new Date();
+      await prisma.$transaction([
+        prisma.ingestionJob.updateMany({
+          where: { id: jobId, organizationId },
+          data: {
+            status: "FAILED",
+            errorMessage,
+            completedAt: now,
+          },
+        }),
+        prisma.document.updateMany({
+          where: { id: documentId, organizationId },
+          data: {
+            status: "FAILED",
+            errorMessage,
+          },
+        }),
+      ]);
     },
 
     async listForOrg(organizationId: string): Promise<Document[]> {

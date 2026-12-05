@@ -8,6 +8,7 @@ import { requestLogger } from "./middleware/requestLogger.js";
 import type { DocumentService } from "./modules/documents/document.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
+import type { IngestionService } from "./modules/ingestion/ingestion.service.js";
 
 export interface AppDependencies {
   environment: string;
@@ -16,6 +17,7 @@ export interface AppDependencies {
   checkOllama: () => Promise<DependencyCheckResult>;
   documents?: {
     documentService: DocumentService;
+    ingestionService?: IngestionService;
     resolveAuthContext: RequestContextResolver;
     maxUploadBytes: number;
   };
