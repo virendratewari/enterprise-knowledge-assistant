@@ -1,0 +1,35 @@
+{
+  "name": "enterprise-knowledge-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB \"npm run dev --workspace=@eka/api\" \"npm run dev --workspace=@eka/web\"",
+    "build": "npm run build --workspace=@eka/api && npm run build --workspace=@eka/web",
+    "test": "npm run test --workspace=@eka/api",
+    "lint": "npm run lint --workspace=@eka/api && npm run lint --workspace=@eka/web"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^7.2.1",
+    "concurrently": "^9.0.0",
+    "eslint": "^10.16.0",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "helmet": "^8.3.0",
+    "zod": "^4.6.7"
+  }
+}
