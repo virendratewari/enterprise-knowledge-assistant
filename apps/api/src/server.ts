@@ -7,6 +7,8 @@ import { createLocalFileStorage } from "./infrastructure/storage/fileStorage.js"
 import { createMembershipContextResolver } from "./middleware/requestContext.js";
 import { createDocumentRepository } from "./modules/documents/document.repository.js";
 import { createDocumentService } from "./modules/documents/document.service.js";
+import { createIngestionService } from "./modules/ingestion/ingestion.service.js";
+import { createDocumentTextExtractor } from "./modules/ingestion/textExtractor.js";
 import { createOrganizationRepository } from "./modules/organizations/organization.repository.js";
 
 const env = getEnv();
@@ -23,8 +25,13 @@ const maxUploadBytes = env.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024;
 const fileStorage = createLocalFileStorage(resolveUploadDir(env.UPLOAD_DIR));
 const orgRepo = createOrganizationRepository(prisma);
 const documentRepo = createDocumentRepository(prisma);
+const textExtractor = createDocumentTextExtractor();
 const documentService = createDocumentService(documentRepo, fileStorage, {
   maxUploadBytes,
+});
+const ingestionService = createIngestionService(documentRepo, fileStorage, textExtractor, {
+  chunkSize: env.INGESTION_CHUNK_SIZE_CHARS,
+  chunkOverlap: env.INGESTION_CHUNK_OVERLAP_CHARS,
 });
 
 const app = createApp({
@@ -34,6 +41,7 @@ const app = createApp({
   checkOllama: () => ollamaClient.checkHealth(),
   documents: {
     documentService,
+    ingestionService,
     resolveAuthContext: createMembershipContextResolver(orgRepo),
     maxUploadBytes,
   },

@@ -23,4 +23,5 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 - **`GET /api/documents`** — Lists documents in the organization accessible to the user.
 - **`GET /api/documents/:id`** — Returns document metadata (`404` if missing or restricted without access).
 - **`GET /api/documents/:id/status`** — Returns document status and latest `IngestionJob` details.
+- **`POST /api/documents/:id/ingest`** — Extracts, normalizes, and chunks the stored document into `document_chunks` with idempotent `ingestion_jobs` tracking (optional JSON body `{ "force": true }` to re-chunk a `READY` document).
 - **`DELETE /api/documents/:id`** — Deletes the document, cascades DB chunks/jobs/permissions, and removes the stored file.

@@ -31,4 +31,14 @@ describe("parseEnv", () => {
       }),
     ).toThrow(/Invalid environment configuration/);
   });
+
+  it("rejects chunk overlap greater than or equal to chunk size", () => {
+    expect(() =>
+      parseEnv({
+        DATABASE_URL: "postgresql://eka_user:secret@localhost:5432/eka",
+        INGESTION_CHUNK_SIZE_CHARS: "200",
+        INGESTION_CHUNK_OVERLAP_CHARS: "200",
+      }),
+    ).toThrow(/INGESTION_CHUNK_OVERLAP_CHARS/);
+  });
 });
