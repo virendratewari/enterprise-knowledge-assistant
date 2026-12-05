@@ -13,6 +13,7 @@ import { createDocumentTextExtractor } from "./modules/ingestion/textExtractor.j
 import { createOrganizationRepository } from "./modules/organizations/organization.repository.js";
 import { createWorkspaceContextRouter } from "./modules/organizations/workspaceContext.routes.js";
 import { createChunkVectorRepository } from "./modules/retrieval/chunkVector.repository.js";
+import { createRetrievalService } from "./modules/retrieval/retrieval.service.js";
 
 const env = getEnv();
 const pool = createDatabasePool(env.DATABASE_URL);
@@ -54,6 +55,16 @@ const ingestionService = createIngestionService({
     embedBatchSize: env.OLLAMA_EMBED_BATCH_SIZE,
   },
 });
+const retrievalService = createRetrievalService({
+  embeddingProvider,
+  chunkVectorRepo,
+  config: {
+    defaultTopK: env.RETRIEVAL_DEFAULT_TOP_K,
+    maxTopK: env.RETRIEVAL_MAX_TOP_K,
+    defaultMinSimilarity: env.RETRIEVAL_MIN_SIMILARITY,
+  },
+});
+const resolveAuthContext = createMembershipContextResolver(orgRepo);
 
 const app = createApp({
   environment: env.NODE_ENV,
@@ -66,8 +77,12 @@ const app = createApp({
   documents: {
     documentService,
     ingestionService,
-    resolveAuthContext: createMembershipContextResolver(orgRepo),
+    resolveAuthContext,
     maxUploadBytes,
+  },
+  retrieval: {
+    retrievalService,
+    resolveAuthContext,
   },
 });
 

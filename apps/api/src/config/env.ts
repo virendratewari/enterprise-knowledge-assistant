@@ -22,10 +22,17 @@ const envSchema = z
     UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().min(1).max(100).default(10),
     INGESTION_CHUNK_SIZE_CHARS: z.coerce.number().int().min(100).max(10000).default(1200),
     INGESTION_CHUNK_OVERLAP_CHARS: z.coerce.number().int().min(0).max(4000).default(200),
+    RETRIEVAL_DEFAULT_TOP_K: z.coerce.number().int().min(1).max(50).default(5),
+    RETRIEVAL_MAX_TOP_K: z.coerce.number().int().min(1).max(100).default(20),
+    RETRIEVAL_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0),
   })
   .refine((data) => data.INGESTION_CHUNK_OVERLAP_CHARS < data.INGESTION_CHUNK_SIZE_CHARS, {
     message: "INGESTION_CHUNK_OVERLAP_CHARS must be strictly less than INGESTION_CHUNK_SIZE_CHARS",
     path: ["INGESTION_CHUNK_OVERLAP_CHARS"],
+  })
+  .refine((data) => data.RETRIEVAL_DEFAULT_TOP_K <= data.RETRIEVAL_MAX_TOP_K, {
+    message: "RETRIEVAL_DEFAULT_TOP_K must be less than or equal to RETRIEVAL_MAX_TOP_K",
+    path: ["RETRIEVAL_DEFAULT_TOP_K"],
   });
 
 export type AppEnv = z.infer<typeof envSchema>;

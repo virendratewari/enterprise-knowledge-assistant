@@ -119,3 +119,30 @@ export interface WorkspaceOrganizationOption {
 export interface WorkspaceContextResponseData {
   organizations: WorkspaceOrganizationOption[];
 }
+
+export interface RetrievalSearchRequestDto {
+  query: string;
+  topK?: number;
+  minSimilarity?: number;
+  documentIds?: string[];
+}
+
+export interface RetrievedChunkDto {
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  documentOriginalName: string;
+  chunkIndex: number;
+  content: string;
+  tokenCount: number;
+  similarity: number;
+  metadata: Record<string, unknown>;
+}
+
+export interface RetrievalSearchResponseData {
+  query: string;
+  topK: number;
+  minSimilarity: number;
+  latencyMs: number;
+  results: RetrievedChunkDto[];
+}
