@@ -24,7 +24,7 @@ enterprise-knowledge-assistant/
 - [x] **Phase 2:** Database architecture (Prisma 7 schema, pgvector 768-dim migration with HNSW index, repositories, seed data, integration tests)
 - [x] **Phase 3:** Document ingestion pipeline (upload, PDF/DOCX/TXT extraction, normalization, recursive chunking, idempotent job tracking)
 - [x] **Phase 4:** Embedding generation (Ollama `nomic-embed-text` 768-dim provider, batching, retries, partial-progress pgvector persistence)
-- [ ] **Phase 5:** Semantic & hybrid retrieval (cosine distance + full-text search + tenant/document auth filters)
+- [x] **Phase 5:** Semantic & hybrid retrieval (pgvector cosine distance + HNSW `ef_search`, PostgreSQL GIN full-text search, weighted RRF hybrid ranking, tenant/document auth filters)
 - [ ] **Phase 6:** RAG orchestration (context assembly, grounded prompting, citations, chat persistence)
 - [ ] **Phase 7:** React frontend (auth, document library, chat UI, SSE streaming)
 - [ ] **Phase 8:** Enterprise security (JWT auth, RBAC, document permissions, rate limiting, audit logs)

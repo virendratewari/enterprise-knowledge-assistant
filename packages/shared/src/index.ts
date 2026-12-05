@@ -120,8 +120,11 @@ export interface WorkspaceContextResponseData {
   organizations: WorkspaceOrganizationOption[];
 }
 
+export type RetrievalMode = "semantic" | "keyword" | "hybrid";
+
 export interface RetrievalSearchRequestDto {
   query: string;
+  mode?: RetrievalMode;
   topK?: number;
   minSimilarity?: number;
   documentIds?: string[];
@@ -136,11 +139,15 @@ export interface RetrievedChunkDto {
   content: string;
   tokenCount: number;
   similarity: number;
+  keywordScore?: number;
+  hybridScore?: number;
+  matchedBy?: Array<"vector" | "keyword">;
   metadata: Record<string, unknown>;
 }
 
 export interface RetrievalSearchResponseData {
   query: string;
+  mode: RetrievalMode;
   topK: number;
   minSimilarity: number;
   latencyMs: number;

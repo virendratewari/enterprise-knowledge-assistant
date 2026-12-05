@@ -59,9 +59,14 @@ const retrievalService = createRetrievalService({
   embeddingProvider,
   chunkVectorRepo,
   config: {
+    defaultMode: env.RETRIEVAL_DEFAULT_MODE,
     defaultTopK: env.RETRIEVAL_DEFAULT_TOP_K,
     maxTopK: env.RETRIEVAL_MAX_TOP_K,
     defaultMinSimilarity: env.RETRIEVAL_MIN_SIMILARITY,
+    hybridVectorWeight: env.RETRIEVAL_HYBRID_VECTOR_WEIGHT,
+    hybridKeywordWeight: env.RETRIEVAL_HYBRID_KEYWORD_WEIGHT,
+    rrfK: env.RETRIEVAL_RRF_K,
+    hnswEfSearch: env.RETRIEVAL_HNSW_EF_SEARCH,
   },
 });
 const resolveAuthContext = createMembershipContextResolver(orgRepo);
