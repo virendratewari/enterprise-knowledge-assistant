@@ -97,6 +97,7 @@ export interface IngestDocumentResponseData {
   jobId: string;
   status: DocumentStatusType;
   chunkCount: number;
+  embeddedChunkCount: number;
   skipped: boolean;
   errorMessage: string | null;
 }
