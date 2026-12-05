@@ -19,8 +19,10 @@
     "@eka/shared": "*",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "mammoth": "^1.13.1",
     "multer": "^2.5.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "unpdf": "^2.2.3"
   },
   "devDependencies": {
     "@types/multer": "^2.3.0",

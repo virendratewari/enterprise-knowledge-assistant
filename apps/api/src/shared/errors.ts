@@ -56,6 +56,12 @@ export class PayloadTooLargeError extends AppError {
   }
 }
 
+export class DocumentExtractionError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super(message, 422, "DOCUMENT_EXTRACTION_FAILED", details);
+  }
+}
+
 export class ServiceUnavailableError extends AppError {
   constructor(message: string, details?: unknown) {
     super(message, 503, "SERVICE_UNAVAILABLE", details);
