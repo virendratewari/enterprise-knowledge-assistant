@@ -19,7 +19,8 @@
     "db:down": "bash infra/scripts/db.sh down",
     "db:status": "bash infra/scripts/db.sh status",
     "db:generate": "npm run db:generate --workspace=@eka/api",
-    "db:migrate": "npm run db:migrate --workspace=@eka/api"
+    "db:migrate": "npm run db:migrate --workspace=@eka/api",
+    "db:seed": "npm run db:seed --workspace=@eka/api"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",

@@ -21,7 +21,7 @@ enterprise-knowledge-assistant/
 ## Phase Implementation Checklist
 
 - [x] **Phase 1:** Project foundation (monorepo, env validation, Express API, React readiness UI, PostgreSQL + pgvector container, Ollama model verification, health/readiness endpoints, tests, README & ADR)
-- [ ] **Phase 2:** Database architecture (Prisma schema, pgvector migrations, repositories, seed data)
+- [x] **Phase 2:** Database architecture (Prisma 7 schema, pgvector 768-dim migration with HNSW index, repositories, seed data, integration tests)
 - [ ] **Phase 3:** Document ingestion pipeline (upload, PDF/DOCX/TXT extraction, normalization, chunking)
 - [ ] **Phase 4:** Embedding generation (Ollama batch embedding, retries, pgvector persistence)
 - [ ] **Phase 5:** Semantic & hybrid retrieval (cosine distance + full-text search + tenant/document auth filters)

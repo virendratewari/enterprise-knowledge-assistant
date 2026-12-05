@@ -1,0 +1,164 @@
+import type {
+  Document,
+  DocumentAccessLevel,
+  DocumentPermission,
+  DocumentStatus,
+  IngestionJob,
+  IngestionJobStatus,
+  PrismaClient,
+} from "../../generated/prisma/client.js";
+
+export interface CreateDocumentInput {
+  organizationId: string;
+  uploadedById: string;
+  title: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  contentHash: string;
+  storageKey: string;
+  isRestricted?: boolean;
+}
+
+export interface GrantDocumentPermissionInput {
+  documentId: string;
+  organizationId: string;
+  userId?: string;
+  roleId?: string;
+  accessLevel?: DocumentAccessLevel;
+}
+
+export function createDocumentRepository(prisma: PrismaClient) {
+  return {
+    async createDocument(input: CreateDocumentInput): Promise<Document> {
+      return prisma.document.create({
+        data: {
+          organizationId: input.organizationId,
+          uploadedById: input.uploadedById,
+          title: input.title,
+          originalName: input.originalName,
+          mimeType: input.mimeType,
+          sizeBytes: input.sizeBytes,
+          contentHash: input.contentHash,
+          storageKey: input.storageKey,
+          isRestricted: input.isRestricted ?? false,
+        },
+      });
+    },
+
+    async upsertDocumentByHash(input: CreateDocumentInput): Promise<Document> {
+      return prisma.document.upsert({
+        where: {
+          organizationId_contentHash: {
+            organizationId: input.organizationId,
+            contentHash: input.contentHash,
+          },
+        },
+        update: {
+          title: input.title,
+          isRestricted: input.isRestricted ?? false,
+        },
+        create: {
+          organizationId: input.organizationId,
+          uploadedById: input.uploadedById,
+          title: input.title,
+          originalName: input.originalName,
+          mimeType: input.mimeType,
+          sizeBytes: input.sizeBytes,
+          contentHash: input.contentHash,
+          storageKey: input.storageKey,
+          isRestricted: input.isRestricted ?? false,
+        },
+      });
+    },
+
+    async findByIdForOrg(id: string, organizationId: string): Promise<Document | null> {
+      return prisma.document.findFirst({
+        where: { id, organizationId },
+      });
+    },
+
+    async listForOrg(organizationId: string): Promise<Document[]> {
+      return prisma.document.findMany({
+        where: { organizationId },
+        orderBy: { createdAt: "desc" },
+      });
+    },
+
+    async updateStatus(
+      id: string,
+      organizationId: string,
+      status: DocumentStatus,
+      errorMessage?: string | null,
+    ): Promise<number> {
+      const result = await prisma.document.updateMany({
+        where: { id, organizationId },
+        data: {
+          status,
+          errorMessage: errorMessage ?? null,
+        },
+      });
+      return result.count;
+    },
+
+    async deleteForOrg(id: string, organizationId: string): Promise<number> {
+      const result = await prisma.document.deleteMany({
+        where: { id, organizationId },
+      });
+      return result.count;
+    },
+
+    async grantPermission(input: GrantDocumentPermissionInput): Promise<DocumentPermission> {
+      const hasUser = input.userId !== undefined;
+      const hasRole = input.roleId !== undefined;
+      if (hasUser === hasRole) {
+        throw new Error("Document permission must target exactly one of userId or roleId");
+      }
+
+      return prisma.documentPermission.create({
+        data: {
+          documentId: input.documentId,
+          organizationId: input.organizationId,
+          userId: input.userId ?? null,
+          roleId: input.roleId ?? null,
+          accessLevel: input.accessLevel ?? "READ",
+        },
+      });
+    },
+
+    async createIngestionJob(documentId: string, organizationId: string): Promise<IngestionJob> {
+      return prisma.ingestionJob.create({
+        data: {
+          documentId,
+          organizationId,
+        },
+      });
+    },
+
+    async updateIngestionJobStatus(
+      jobId: string,
+      organizationId: string,
+      status: IngestionJobStatus,
+      options?: {
+        attempts?: number;
+        errorMessage?: string | null;
+        startedAt?: Date;
+        completedAt?: Date;
+      },
+    ): Promise<number> {
+      const result = await prisma.ingestionJob.updateMany({
+        where: { id: jobId, organizationId },
+        data: {
+          status,
+          ...(options?.attempts !== undefined ? { attempts: options.attempts } : {}),
+          ...(options?.errorMessage !== undefined ? { errorMessage: options.errorMessage } : {}),
+          ...(options?.startedAt !== undefined ? { startedAt: options.startedAt } : {}),
+          ...(options?.completedAt !== undefined ? { completedAt: options.completedAt } : {}),
+        },
+      });
+      return result.count;
+    },
+  };
+}
+
+export type DocumentRepository = ReturnType<typeof createDocumentRepository>;
