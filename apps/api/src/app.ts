@@ -3,7 +3,10 @@ import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
 import { createErrorHandler, notFoundHandler } from "./middleware/errorHandler.js";
+import type { RequestContextResolver } from "./middleware/requestContext.js";
 import { requestLogger } from "./middleware/requestLogger.js";
+import type { DocumentService } from "./modules/documents/document.service.js";
+import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 
 export interface AppDependencies {
@@ -11,6 +14,11 @@ export interface AppDependencies {
   corsOrigin: string;
   checkDatabase: () => Promise<DependencyCheckResult>;
   checkOllama: () => Promise<DependencyCheckResult>;
+  documents?: {
+    documentService: DocumentService;
+    resolveAuthContext: RequestContextResolver;
+    maxUploadBytes: number;
+  };
 }
 
 export function createApp(deps: AppDependencies): Express {
@@ -34,6 +42,10 @@ export function createApp(deps: AppDependencies): Express {
       checkOllama: deps.checkOllama,
     }),
   );
+
+  if (deps.documents) {
+    app.use("/api/documents", createDocumentsRouter(deps.documents));
+  }
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(deps.environment === "production"));

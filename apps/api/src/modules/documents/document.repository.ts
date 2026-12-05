@@ -78,6 +78,133 @@ export function createDocumentRepository(prisma: PrismaClient) {
       });
     },
 
+    async findByContentHashForOrg(
+      organizationId: string,
+      contentHash: string,
+    ): Promise<Document | null> {
+      return prisma.document.findUnique({
+        where: {
+          organizationId_contentHash: {
+            organizationId,
+            contentHash,
+          },
+        },
+      });
+    },
+
+    async createDocumentWithIngestionJob(
+      input: CreateDocumentInput,
+    ): Promise<{ document: Document; ingestionJob: IngestionJob }> {
+      return prisma.$transaction(async (tx) => {
+        const document = await tx.document.create({
+          data: {
+            organizationId: input.organizationId,
+            uploadedById: input.uploadedById,
+            title: input.title,
+            originalName: input.originalName,
+            mimeType: input.mimeType,
+            sizeBytes: input.sizeBytes,
+            contentHash: input.contentHash,
+            storageKey: input.storageKey,
+            isRestricted: input.isRestricted ?? false,
+          },
+        });
+
+        const ingestionJob = await tx.ingestionJob.create({
+          data: {
+            documentId: document.id,
+            organizationId: input.organizationId,
+          },
+        });
+
+        return { document, ingestionJob };
+      });
+    },
+
+    async listAccessibleForUser(organizationId: string, userId: string): Promise<Document[]> {
+      return prisma.document.findMany({
+        where: {
+          organizationId,
+          OR: [
+            { isRestricted: false },
+            { uploadedById: userId },
+            {
+              permissions: {
+                some: {
+                  organizationId,
+                  OR: [
+                    { userId },
+                    {
+                      role: {
+                        membershipRoles: {
+                          some: {
+                            membership: {
+                              userId,
+                              organizationId,
+                            },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+      });
+    },
+
+    async findAccessibleById(
+      id: string,
+      organizationId: string,
+      userId: string,
+    ): Promise<Document | null> {
+      return prisma.document.findFirst({
+        where: {
+          id,
+          organizationId,
+          OR: [
+            { isRestricted: false },
+            { uploadedById: userId },
+            {
+              permissions: {
+                some: {
+                  organizationId,
+                  OR: [
+                    { userId },
+                    {
+                      role: {
+                        membershipRoles: {
+                          some: {
+                            membership: {
+                              userId,
+                              organizationId,
+                            },
+                          },
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      });
+    },
+
+    async getLatestIngestionJob(
+      documentId: string,
+      organizationId: string,
+    ): Promise<IngestionJob | null> {
+      return prisma.ingestionJob.findFirst({
+        where: { documentId, organizationId },
+        orderBy: { createdAt: "desc" },
+      });
+    },
+
     async listForOrg(organizationId: string): Promise<Document[]> {
       return prisma.document.findMany({
         where: { organizationId },

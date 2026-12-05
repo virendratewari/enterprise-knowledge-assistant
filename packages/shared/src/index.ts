@@ -37,3 +37,57 @@ export interface ReadinessResponseData {
     ollama: DependencyCheckResult;
   };
 }
+
+export type DocumentStatusType = "PENDING" | "PROCESSING" | "READY" | "FAILED";
+
+export type IngestionJobStatusType = "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
+
+export interface DocumentSummaryDto {
+  id: string;
+  organizationId: string;
+  uploadedById: string;
+  title: string;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  status: DocumentStatusType;
+  isRestricted: boolean;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface IngestionJobSummaryDto {
+  id: string;
+  status: IngestionJobStatusType;
+  attempts: number;
+  errorMessage: string | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UploadDocumentResponseData {
+  document: DocumentSummaryDto;
+  ingestionJob: {
+    id: string;
+    status: IngestionJobStatusType;
+  };
+}
+
+export interface DocumentListResponseData {
+  documents: DocumentSummaryDto[];
+}
+
+export interface DocumentStatusResponseData {
+  documentId: string;
+  status: DocumentStatusType;
+  errorMessage: string | null;
+  latestJob: IngestionJobSummaryDto | null;
+}
+
+export interface DeleteDocumentResponseData {
+  deleted: true;
+  documentId: string;
+}

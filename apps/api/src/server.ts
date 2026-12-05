@@ -1,10 +1,17 @@
 import { createApp } from "./app.js";
-import { getEnv } from "./config/env.js";
+import { getEnv, resolveUploadDir } from "./config/env.js";
 import { createDatabaseHealthChecker, createDatabasePool } from "./infrastructure/db/pool.js";
+import { createPrismaClient } from "./infrastructure/db/prisma.js";
 import { createOllamaClient } from "./infrastructure/ollama/client.js";
+import { createLocalFileStorage } from "./infrastructure/storage/fileStorage.js";
+import { createMembershipContextResolver } from "./middleware/requestContext.js";
+import { createDocumentRepository } from "./modules/documents/document.repository.js";
+import { createDocumentService } from "./modules/documents/document.service.js";
+import { createOrganizationRepository } from "./modules/organizations/organization.repository.js";
 
 const env = getEnv();
 const pool = createDatabasePool(env.DATABASE_URL);
+const prisma = createPrismaClient(pool);
 const ollamaClient = createOllamaClient({
   baseUrl: env.OLLAMA_BASE_URL,
   embedModel: env.OLLAMA_EMBED_MODEL,
@@ -12,11 +19,24 @@ const ollamaClient = createOllamaClient({
   timeoutMs: env.OLLAMA_TIMEOUT_MS,
 });
 
+const maxUploadBytes = env.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024;
+const fileStorage = createLocalFileStorage(resolveUploadDir(env.UPLOAD_DIR));
+const orgRepo = createOrganizationRepository(prisma);
+const documentRepo = createDocumentRepository(prisma);
+const documentService = createDocumentService(documentRepo, fileStorage, {
+  maxUploadBytes,
+});
+
 const app = createApp({
   environment: env.NODE_ENV,
   corsOrigin: env.CORS_ORIGIN,
   checkDatabase: createDatabaseHealthChecker(pool),
   checkOllama: () => ollamaClient.checkHealth(),
+  documents: {
+    documentService,
+    resolveAuthContext: createMembershipContextResolver(orgRepo),
+    maxUploadBytes,
+  },
 });
 
 const server = app.listen(env.PORT, () => {
@@ -42,6 +62,7 @@ async function shutdown(signal: string): Promise<void> {
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });
+  await prisma.$disconnect();
   await pool.end();
   process.exit(0);
 }

@@ -14,9 +14,20 @@ const envSchema = z.object({
   OLLAMA_CHAT_MODEL: z.string().min(1).default("qwen2.5-coder:14b"),
   OLLAMA_EMBED_DIMENSION: z.coerce.number().int().positive().default(768),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(500).max(120000).default(10000),
+  UPLOAD_DIR: z.string().min(1).default("./uploads"),
+  UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().min(1).max(100).default(10),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
+
+export function resolveUploadDir(uploadDir: string): string {
+  if (path.isAbsolute(uploadDir)) {
+    return uploadDir;
+  }
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const monorepoRoot = path.resolve(currentDir, "../../../..");
+  return path.resolve(monorepoRoot, uploadDir);
+}
 
 /**
  * Resolves and loads the nearest .env file without overriding already-set process env vars.
