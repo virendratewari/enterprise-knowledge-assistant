@@ -62,6 +62,12 @@ export class DocumentExtractionError extends AppError {
   }
 }
 
+export class EmbeddingError extends AppError {
+  constructor(message: string, details?: unknown) {
+    super(message, 502, "EMBEDDING_FAILED", details);
+  }
+}
+
 export class ServiceUnavailableError extends AppError {
   constructor(message: string, details?: unknown) {
     super(message, 503, "SERVICE_UNAVAILABLE", details);

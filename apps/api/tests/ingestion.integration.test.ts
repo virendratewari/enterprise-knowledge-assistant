@@ -10,14 +10,27 @@ import { createApp } from "../src/app.js";
 import { getEnv } from "../src/config/env.js";
 import { createDatabasePool } from "../src/infrastructure/db/pool.js";
 import { createPrismaClient, type PrismaClient } from "../src/infrastructure/db/prisma.js";
+import { DEFAULT_EMBEDDING_DIMENSION } from "../src/infrastructure/db/vector.js";
 import { createLocalFileStorage } from "../src/infrastructure/storage/fileStorage.js";
 import { createMembershipContextResolver } from "../src/middleware/requestContext.js";
 import { createDocumentRepository } from "../src/modules/documents/document.repository.js";
 import { createDocumentService } from "../src/modules/documents/document.service.js";
+import type { EmbeddingProvider } from "../src/modules/embeddings/embedding.service.js";
 import { createIngestionService } from "../src/modules/ingestion/ingestion.service.js";
 import { createDocumentTextExtractor } from "../src/modules/ingestion/textExtractor.js";
 import { createOrganizationRepository } from "../src/modules/organizations/organization.repository.js";
+import { createChunkVectorRepository } from "../src/modules/retrieval/chunkVector.repository.js";
 import { createUserRepository } from "../src/modules/users/user.repository.js";
+import { EmbeddingError } from "../src/shared/errors.js";
+
+function makeDeterministicVector(
+  seedIndex: number,
+  dimension = DEFAULT_EMBEDDING_DIMENSION,
+): number[] {
+  const vec = new Array<number>(dimension).fill(0);
+  vec[seedIndex % dimension] = 1;
+  return vec;
+}
 
 describe("Ingestion pipeline API integration", () => {
   const runId = randomUUID().slice(0, 8);
@@ -27,6 +40,8 @@ describe("Ingestion pipeline API integration", () => {
   let app: Express;
   let orgId: string;
   let userId: string;
+  let failSecondBatchOnce = false;
+  let embeddedBatchCalls = 0;
 
   beforeAll(async () => {
     const env = getEnv();
@@ -37,15 +52,40 @@ describe("Ingestion pipeline API integration", () => {
     const orgRepo = createOrganizationRepository(prisma);
     const userRepo = createUserRepository(prisma);
     const documentRepo = createDocumentRepository(prisma);
+    const chunkVectorRepo = createChunkVectorRepository(pool, DEFAULT_EMBEDDING_DIMENSION);
     const fileStorage = createLocalFileStorage(tempUploadDir);
     const textExtractor = createDocumentTextExtractor();
+
+    const stubEmbeddingProvider: EmbeddingProvider = {
+      modelName: "test-stub-embed",
+      dimension: DEFAULT_EMBEDDING_DIMENSION,
+      async embedQuery() {
+        return makeDeterministicVector(0);
+      },
+      async embedBatch(texts) {
+        embeddedBatchCalls += 1;
+        if (failSecondBatchOnce && embeddedBatchCalls === 2) {
+          failSecondBatchOnce = false;
+          throw new EmbeddingError("Simulated transient Ollama outage on batch 2");
+        }
+        return texts.map((_, idx) => makeDeterministicVector(idx + embeddedBatchCalls));
+      },
+    };
 
     const documentService = createDocumentService(documentRepo, fileStorage, {
       maxUploadBytes: 1024 * 1024,
     });
-    const ingestionService = createIngestionService(documentRepo, fileStorage, textExtractor, {
-      chunkSize: 120,
-      chunkOverlap: 20,
+    const ingestionService = createIngestionService({
+      documentRepo,
+      chunkVectorRepo,
+      fileStorage,
+      textExtractor,
+      embeddingProvider: stubEmbeddingProvider,
+      config: {
+        chunkSize: 120,
+        chunkOverlap: 20,
+        embedBatchSize: 2,
+      },
     });
 
     app = createApp({
@@ -91,7 +131,8 @@ describe("Ingestion pipeline API integration", () => {
     await rm(tempUploadDir, { recursive: true, force: true });
   });
 
-  it("extracts, chunks, persists metadata, and keeps repeated ingestion idempotent", async () => {
+  it("extracts, chunks, embeds, persists vectors, and keeps repeated ingestion idempotent", async () => {
+    embeddedBatchCalls = 0;
     const content = [
       "Section 1: Overview. Enterprise Knowledge Assistant uses PostgreSQL 17 with pgvector.",
       "Section 2: Chunking splits normalized documents with configurable overlap and metadata.",
@@ -125,6 +166,10 @@ describe("Ingestion pipeline API integration", () => {
     });
     const chunkCount = firstIngest.body.data.chunkCount as number;
     expect(chunkCount).toBeGreaterThanOrEqual(2);
+    expect(firstIngest.body.data.embeddedChunkCount).toBe(chunkCount);
+
+    const chunkVectorRepo = createChunkVectorRepository(pool, DEFAULT_EMBEDDING_DIMENSION);
+    expect(await chunkVectorRepo.countUnembeddedChunks(documentId, orgId)).toBe(0);
 
     // Repeat without force -> idempotent skip, no duplicate chunks or extra jobs
     const secondIngest = await request(app)
@@ -137,6 +182,7 @@ describe("Ingestion pipeline API integration", () => {
       documentId,
       status: "READY",
       chunkCount,
+      embeddedChunkCount: chunkCount,
       skipped: true,
     });
 
@@ -171,6 +217,64 @@ describe("Ingestion pipeline API integration", () => {
         attempts: 1,
       },
     });
+  });
+
+  it("preserves partial embedding progress across batch failures and resumes cleanly on retry", async () => {
+    embeddedBatchCalls = 0;
+    failSecondBatchOnce = true;
+
+    const multiBatchContent = [
+      "Batch 1 Chunk A discusses document upload validation and security checks.",
+      "Batch 1 Chunk B explains PostgreSQL 17 relational schema constraints.",
+      "Batch 2 Chunk C covers Ollama nomic-embed-text 768-dimension embedding batches.",
+      "Batch 2 Chunk D describes HNSW cosine similarity retrieval and citations.",
+    ].join("\n\n");
+
+    const uploadRes = await request(app)
+      .post("/api/documents/upload")
+      .set("x-user-id", userId)
+      .set("x-organization-id", orgId)
+      .field("title", "Partial Recovery Doc")
+      .attach("file", Buffer.from(multiBatchContent, "utf8"), {
+        filename: "partial-recovery.txt",
+        contentType: "text/plain",
+      });
+
+    expect(uploadRes.status).toBe(201);
+    const documentId = uploadRes.body.data.document.id as string;
+
+    const failedRes = await request(app)
+      .post(`/api/documents/${documentId}/ingest`)
+      .set("x-user-id", userId)
+      .set("x-organization-id", orgId);
+
+    expect(failedRes.status).toBe(502);
+    expect(failedRes.body.error.code).toBe("EMBEDDING_FAILED");
+
+    const chunkVectorRepo = createChunkVectorRepository(pool, DEFAULT_EMBEDDING_DIMENSION);
+    const totalChunks = await prisma.documentChunk.count({ where: { documentId } });
+    const unembeddedAfterFail = await chunkVectorRepo.countUnembeddedChunks(documentId, orgId);
+    // Batch 1 (2 chunks) was persisted before Batch 2 failed
+    expect(totalChunks).toBeGreaterThanOrEqual(3);
+    expect(unembeddedAfterFail).toBe(totalChunks - 2);
+
+    // Retry resumes ONLY the unembedded chunks (one more batch call) and finishes READY
+    const callsBeforeRetry = embeddedBatchCalls;
+    const retryRes = await request(app)
+      .post(`/api/documents/${documentId}/ingest`)
+      .set("x-user-id", userId)
+      .set("x-organization-id", orgId);
+
+    expect(retryRes.status).toBe(200);
+    expect(retryRes.body.data).toMatchObject({
+      documentId,
+      status: "READY",
+      chunkCount: totalChunks,
+      embeddedChunkCount: totalChunks,
+      skipped: false,
+    });
+    expect(embeddedBatchCalls).toBe(callsBeforeRetry + 1);
+    expect(await chunkVectorRepo.countUnembeddedChunks(documentId, orgId)).toBe(0);
   });
 
   it("persists FAILED status and errorMessage when extraction fails", async () => {

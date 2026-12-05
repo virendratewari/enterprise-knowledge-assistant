@@ -7,9 +7,11 @@ import { createLocalFileStorage } from "./infrastructure/storage/fileStorage.js"
 import { createMembershipContextResolver } from "./middleware/requestContext.js";
 import { createDocumentRepository } from "./modules/documents/document.repository.js";
 import { createDocumentService } from "./modules/documents/document.service.js";
+import { createOllamaEmbeddingProvider } from "./modules/embeddings/embedding.service.js";
 import { createIngestionService } from "./modules/ingestion/ingestion.service.js";
 import { createDocumentTextExtractor } from "./modules/ingestion/textExtractor.js";
 import { createOrganizationRepository } from "./modules/organizations/organization.repository.js";
+import { createChunkVectorRepository } from "./modules/retrieval/chunkVector.repository.js";
 
 const env = getEnv();
 const pool = createDatabasePool(env.DATABASE_URL);
@@ -25,13 +27,31 @@ const maxUploadBytes = env.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024;
 const fileStorage = createLocalFileStorage(resolveUploadDir(env.UPLOAD_DIR));
 const orgRepo = createOrganizationRepository(prisma);
 const documentRepo = createDocumentRepository(prisma);
+const chunkVectorRepo = createChunkVectorRepository(pool, env.OLLAMA_EMBED_DIMENSION);
 const textExtractor = createDocumentTextExtractor();
+const embeddingProvider = createOllamaEmbeddingProvider({
+  baseUrl: env.OLLAMA_BASE_URL,
+  modelName: env.OLLAMA_EMBED_MODEL,
+  expectedDimension: env.OLLAMA_EMBED_DIMENSION,
+  timeoutMs: env.OLLAMA_TIMEOUT_MS,
+  batchSize: env.OLLAMA_EMBED_BATCH_SIZE,
+  maxRetries: env.OLLAMA_EMBED_MAX_RETRIES,
+  retryDelayMs: env.OLLAMA_EMBED_RETRY_DELAY_MS,
+});
 const documentService = createDocumentService(documentRepo, fileStorage, {
   maxUploadBytes,
 });
-const ingestionService = createIngestionService(documentRepo, fileStorage, textExtractor, {
-  chunkSize: env.INGESTION_CHUNK_SIZE_CHARS,
-  chunkOverlap: env.INGESTION_CHUNK_OVERLAP_CHARS,
+const ingestionService = createIngestionService({
+  documentRepo,
+  chunkVectorRepo,
+  fileStorage,
+  textExtractor,
+  embeddingProvider,
+  config: {
+    chunkSize: env.INGESTION_CHUNK_SIZE_CHARS,
+    chunkOverlap: env.INGESTION_CHUNK_OVERLAP_CHARS,
+    embedBatchSize: env.OLLAMA_EMBED_BATCH_SIZE,
+  },
 });
 
 const app = createApp({

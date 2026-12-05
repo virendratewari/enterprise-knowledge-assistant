@@ -35,6 +35,18 @@ export interface RetrievedChunkRow {
   similarity: number;
 }
 
+export interface UnembeddedChunkRow {
+  id: string;
+  chunkIndex: number;
+  content: string;
+}
+
+export interface ChunkEmbeddingUpdate {
+  chunkId: string;
+  organizationId: string;
+  embedding: readonly number[];
+}
+
 export function createChunkVectorRepository(
   pool: Pool,
   expectedDimension = DEFAULT_EMBEDDING_DIMENSION,
@@ -149,6 +161,81 @@ export function createChunkVectorRepository(
         metadata: row.metadata,
         similarity: row.similarity,
       }));
+    },
+
+    async findUnembeddedChunks(
+      documentId: string,
+      organizationId: string,
+    ): Promise<UnembeddedChunkRow[]> {
+      const result = await pool.query<{
+        id: string;
+        chunk_index: number;
+        content: string;
+      }>(
+        `
+        SELECT id, chunk_index, content
+        FROM document_chunks
+        WHERE document_id = $1::uuid
+          AND organization_id = $2::uuid
+          AND embedding IS NULL
+        ORDER BY chunk_index ASC
+        `,
+        [documentId, organizationId],
+      );
+
+      return result.rows.map((row) => ({
+        id: row.id,
+        chunkIndex: row.chunk_index,
+        content: row.content,
+      }));
+    },
+
+    async countUnembeddedChunks(documentId: string, organizationId: string): Promise<number> {
+      const result = await pool.query<{ count: string }>(
+        `
+        SELECT COUNT(*)::text AS count
+        FROM document_chunks
+        WHERE document_id = $1::uuid
+          AND organization_id = $2::uuid
+          AND embedding IS NULL
+        `,
+        [documentId, organizationId],
+      );
+      return Number(result.rows[0]?.count ?? 0);
+    },
+
+    async updateChunkEmbeddingsBatch(items: readonly ChunkEmbeddingUpdate[]): Promise<void> {
+      if (items.length === 0) {
+        return;
+      }
+
+      const formattedItems = items.map((item) => ({
+        chunkId: item.chunkId,
+        organizationId: item.organizationId,
+        vectorLiteral: formatPgVectorLiteral(item.embedding, expectedDimension),
+      }));
+
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        for (const item of formattedItems) {
+          await client.query(
+            `
+            UPDATE document_chunks
+            SET embedding = $1::vector
+            WHERE id = $2::uuid
+              AND organization_id = $3::uuid
+            `,
+            [item.vectorLiteral, item.chunkId, item.organizationId],
+          );
+        }
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK");
+        throw error;
+      } finally {
+        client.release();
+      }
     },
   };
 }
