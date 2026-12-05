@@ -6,4 +6,6 @@ coverage/
 package-lock.json
 apps/api/src/generated/
 enterprise_knowledge_assistant_implementation_plan.md
+test-results/
+playwright-report/
 

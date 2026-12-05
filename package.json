@@ -11,6 +11,7 @@
     "dev": "concurrently -k -n API,WEB \"npm run dev --workspace=@eka/api\" \"npm run dev --workspace=@eka/web\"",
     "build": "npm run build --workspace=@eka/shared && npm run build --workspace=@eka/api && npm run build --workspace=@eka/web",
     "test": "npm run test --workspace=@eka/api",
+    "test:e2e": "npm run test:e2e --workspace=@eka/web",
     "lint": "npm run lint --workspace=@eka/shared && npm run lint --workspace=@eka/api && npm run lint --workspace=@eka/web",
     "typecheck": "npm run typecheck --workspace=@eka/shared && npm run typecheck --workspace=@eka/api && npm run typecheck --workspace=@eka/web",
     "format": "prettier --write .",
@@ -23,6 +24,7 @@
     "db:seed": "npm run db:seed --workspace=@eka/api"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
