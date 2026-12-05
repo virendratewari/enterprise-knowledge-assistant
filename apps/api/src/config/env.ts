@@ -30,6 +30,11 @@ const envSchema = z
     RETRIEVAL_HYBRID_KEYWORD_WEIGHT: z.coerce.number().min(0).max(10).default(0.3),
     RETRIEVAL_RRF_K: z.coerce.number().int().min(1).max(500).default(60),
     RETRIEVAL_HNSW_EF_SEARCH: z.coerce.number().int().min(10).max(500).default(64),
+    OLLAMA_CHAT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300000).default(60000),
+    RAG_MAX_CONTEXT_TOKENS: z.coerce.number().int().min(256).max(32768).default(3000),
+    RAG_MAX_HISTORY_TURNS: z.coerce.number().int().min(0).max(20).default(6),
+    RAG_MIN_EVIDENCE_SCORE: z.coerce.number().min(-1).max(1).default(0.15),
+    RAG_TEMPERATURE: z.coerce.number().min(0).max(1).default(0.1),
   })
   .refine((data) => data.INGESTION_CHUNK_OVERLAP_CHARS < data.INGESTION_CHUNK_SIZE_CHARS, {
     message: "INGESTION_CHUNK_OVERLAP_CHARS must be strictly less than INGESTION_CHUNK_SIZE_CHARS",

@@ -12,6 +12,8 @@ import { createIngestionService } from "./modules/ingestion/ingestion.service.js
 import { createDocumentTextExtractor } from "./modules/ingestion/textExtractor.js";
 import { createOrganizationRepository } from "./modules/organizations/organization.repository.js";
 import { createWorkspaceContextRouter } from "./modules/organizations/workspaceContext.routes.js";
+import { createOllamaLlmProvider } from "./modules/rag/llmProvider.js";
+import { createRagService } from "./modules/rag/rag.service.js";
 import { createChunkVectorRepository } from "./modules/retrieval/chunkVector.repository.js";
 import { createRetrievalService } from "./modules/retrieval/retrieval.service.js";
 
@@ -70,6 +72,22 @@ const retrievalService = createRetrievalService({
   },
 });
 const resolveAuthContext = createMembershipContextResolver(orgRepo);
+const llmProvider = createOllamaLlmProvider({
+  baseUrl: env.OLLAMA_BASE_URL,
+  modelName: env.OLLAMA_CHAT_MODEL,
+  timeoutMs: env.OLLAMA_CHAT_TIMEOUT_MS,
+  defaultTemperature: env.RAG_TEMPERATURE,
+});
+const ragService = createRagService({
+  retrievalService,
+  llmProvider,
+  config: {
+    maxContextTokens: env.RAG_MAX_CONTEXT_TOKENS,
+    maxHistoryTurns: env.RAG_MAX_HISTORY_TURNS,
+    minEvidenceScore: env.RAG_MIN_EVIDENCE_SCORE,
+    temperature: env.RAG_TEMPERATURE,
+  },
+});
 
 const app = createApp({
   environment: env.NODE_ENV,
@@ -87,6 +105,10 @@ const app = createApp({
   },
   retrieval: {
     retrievalService,
+    resolveAuthContext,
+  },
+  rag: {
+    ragService,
     resolveAuthContext,
   },
 });
