@@ -101,3 +101,21 @@ export interface IngestDocumentResponseData {
   skipped: boolean;
   errorMessage: string | null;
 }
+
+export interface WorkspaceMemberProfile {
+  userId: string;
+  name: string;
+  email: string;
+  roles: string[];
+}
+
+export interface WorkspaceOrganizationOption {
+  organizationId: string;
+  name: string;
+  slug: string;
+  members: WorkspaceMemberProfile[];
+}
+
+export interface WorkspaceContextResponseData {
+  organizations: WorkspaceOrganizationOption[];
+}

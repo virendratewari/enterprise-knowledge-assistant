@@ -25,3 +25,7 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 - **`GET /api/documents/:id/status`** — Returns document status and latest `IngestionJob` details.
 - **`POST /api/documents/:id/ingest`** — Extracts, normalizes, chunks, and embeds (`nomic-embed-text`, 768-dim) the stored document into `document_chunks` in controlled batches with partial-failure resumption and idempotent `ingestion_jobs` tracking (optional JSON body `{ "force": true }` to re-ingest a `READY` document).
 - **`DELETE /api/documents/:id`** — Deletes the document, cascades DB chunks/jobs/permissions, and removes the stored file.
+
+## Development Workspace Context
+
+- **`GET /api/workspace/context`** _(non-production only)_ — Lists seeded/active organizations and member profiles (excluding credentials) so the frontend workspace switcher can attach valid `x-user-id` / `x-organization-id` headers prior to Phase 8 JWT authentication.

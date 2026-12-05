@@ -33,6 +33,11 @@ temp/
 .vscode/*
 !.vscode/extensions.json
 
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+
 # OS
 .DS_Store
 Thumbs.db

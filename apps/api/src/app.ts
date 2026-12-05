@@ -9,12 +9,14 @@ import type { DocumentService } from "./modules/documents/document.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import type { IngestionService } from "./modules/ingestion/ingestion.service.js";
+import type { Router } from "express";
 
 export interface AppDependencies {
   environment: string;
   corsOrigin: string;
   checkDatabase: () => Promise<DependencyCheckResult>;
   checkOllama: () => Promise<DependencyCheckResult>;
+  workspaceContextRouter?: Router;
   documents?: {
     documentService: DocumentService;
     ingestionService?: IngestionService;
@@ -44,6 +46,10 @@ export function createApp(deps: AppDependencies): Express {
       checkOllama: deps.checkOllama,
     }),
   );
+
+  if (deps.workspaceContextRouter && deps.environment !== "production") {
+    app.use("/api/workspace", deps.workspaceContextRouter);
+  }
 
   if (deps.documents) {
     app.use("/api/documents", createDocumentsRouter(deps.documents));

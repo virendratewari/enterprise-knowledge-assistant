@@ -11,6 +11,7 @@ import { createOllamaEmbeddingProvider } from "./modules/embeddings/embedding.se
 import { createIngestionService } from "./modules/ingestion/ingestion.service.js";
 import { createDocumentTextExtractor } from "./modules/ingestion/textExtractor.js";
 import { createOrganizationRepository } from "./modules/organizations/organization.repository.js";
+import { createWorkspaceContextRouter } from "./modules/organizations/workspaceContext.routes.js";
 import { createChunkVectorRepository } from "./modules/retrieval/chunkVector.repository.js";
 
 const env = getEnv();
@@ -59,6 +60,9 @@ const app = createApp({
   corsOrigin: env.CORS_ORIGIN,
   checkDatabase: createDatabaseHealthChecker(pool),
   checkOllama: () => ollamaClient.checkHealth(),
+  ...(env.NODE_ENV !== "production"
+    ? { workspaceContextRouter: createWorkspaceContextRouter(prisma) }
+    : {}),
   documents: {
     documentService,
     ingestionService,
