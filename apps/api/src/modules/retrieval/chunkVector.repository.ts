@@ -22,12 +22,14 @@ export interface SearchSimilarChunksInput {
   queryEmbedding: readonly number[];
   topK: number;
   minSimilarity?: number;
+  documentIds?: readonly string[] | undefined;
 }
 
 export interface RetrievedChunkRow {
   chunkId: string;
   documentId: string;
   documentTitle: string;
+  documentOriginalName: string;
   chunkIndex: number;
   content: string;
   tokenCount: number;
@@ -98,14 +100,20 @@ export function createChunkVectorRepository(
     },
 
     async searchSimilarChunks(input: SearchSimilarChunksInput): Promise<RetrievedChunkRow[]> {
+      if (input.documentIds && input.documentIds.length === 0) {
+        return [];
+      }
+
       const vectorLiteral = formatPgVectorLiteral(input.queryEmbedding, expectedDimension);
       const topK = Math.max(1, Math.min(100, Math.floor(input.topK)));
       const minSimilarity = input.minSimilarity ?? -1;
+      const scopedDocumentIds = input.documentIds ? [...input.documentIds] : null;
 
       const result = await pool.query<{
         chunk_id: string;
         document_id: string;
         document_title: string;
+        document_original_name: string;
         chunk_index: number;
         content: string;
         token_count: number;
@@ -117,6 +125,7 @@ export function createChunkVectorRepository(
           dc.id AS chunk_id,
           dc.document_id,
           d.title AS document_title,
+          d.original_name AS document_original_name,
           dc.chunk_index,
           dc.content,
           dc.token_count,
@@ -131,8 +140,10 @@ export function createChunkVectorRepository(
           AND d.organization_id = $2::uuid
           AND d.status = 'READY'
           AND dc.embedding IS NOT NULL
+          AND ($6::uuid[] IS NULL OR dc.document_id = ANY($6::uuid[]))
           AND (
             d.is_restricted = false
+            OR d.uploaded_by_id = $3::uuid
             OR EXISTS (
               SELECT 1
               FROM document_permissions dp
@@ -148,13 +159,14 @@ export function createChunkVectorRepository(
         ORDER BY dc.embedding <=> $1::vector ASC
         LIMIT $5::int
         `,
-        [vectorLiteral, input.organizationId, input.userId, minSimilarity, topK],
+        [vectorLiteral, input.organizationId, input.userId, minSimilarity, topK, scopedDocumentIds],
       );
 
       return result.rows.map((row) => ({
         chunkId: row.chunk_id,
         documentId: row.document_id,
         documentTitle: row.document_title,
+        documentOriginalName: row.document_original_name,
         chunkIndex: row.chunk_index,
         content: row.content,
         tokenCount: row.token_count,
