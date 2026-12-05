@@ -17,10 +17,12 @@ Follow this sequence for every frontend story in `SCRUM`:
    - Handle non-2xx JSON `ApiErrorResponse` payloads cleanly and support `AbortSignal` cancellation.
 3. **Hooks & UI Components (`apps/web/src/`)**
    - Keep business state and polling/SSE logic in `hooks/` and presentational UI in `features/` and `components/`.
+   - Follow the `AI Internal Knowledge Search by Mohammed TAYOR on Dribbble.jpg` dark obsidian + indigo-violet Tailwind v4 theme inside `AppShell` (`#0b0e17` canvas, `#0d111c` sidebar, `#121726` cards, `StatusPill` badges, `lucide-react` icons).
    - Handle loading, empty, success, and recoverable error states explicitly.
    - Avoid synchronous `setState` inside `useEffect` (keep `oxlint` at 0 warnings).
    - Never render untrusted LLM or document text via `dangerouslySetInnerHTML`.
-4. **Verification**
-   - Run `npm run format && npm run build && npm run typecheck && npm run lint && npm run format:check`.
-   - Verify the live UI in the browser against the running Express API (`npm run dev`) when UI flows change.
+4. **Verification (Build + Playwright E2E)**
+   - Add or update Playwright E2E and UI/UX validation tests under `apps/web/e2e/*.spec.ts` (zero console/page errors, live API flow, desktop + mobile layout overflow checks).
+   - Run `npm run format && npm run build && npm run typecheck && npm run lint && npm run format:check && npm run test:e2e`.
+   - Inspect Playwright failure screenshots or captured previews visually whenever UI layout changes.
    - Transition the Jira story to `Done` (`--transition-id "41"`) with a verification summary comment.

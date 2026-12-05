@@ -27,5 +27,6 @@ Follow the working agreement in `enterprise_knowledge_assistant_implementation_p
   - `npm run typecheck`
   - `npm run lint` (`oxlint` — 0 warnings, 0 errors)
   - `npm run test` (`vitest run`)
+  - `npm run test:e2e` (`playwright test` for frontend UI stories)
   - `npm run format:check` (`prettier`)
 - **Secrets & Environment:** Never commit `.env`, credentials, tokens, or uploaded files. Document any new environment variable in `.env.example` and validate it in `apps/api/src/config/env.ts`.
