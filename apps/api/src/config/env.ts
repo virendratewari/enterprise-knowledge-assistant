@@ -22,9 +22,14 @@ const envSchema = z
     UPLOAD_MAX_FILE_SIZE_MB: z.coerce.number().int().min(1).max(100).default(10),
     INGESTION_CHUNK_SIZE_CHARS: z.coerce.number().int().min(100).max(10000).default(1200),
     INGESTION_CHUNK_OVERLAP_CHARS: z.coerce.number().int().min(0).max(4000).default(200),
+    RETRIEVAL_DEFAULT_MODE: z.enum(["semantic", "keyword", "hybrid"]).default("hybrid"),
     RETRIEVAL_DEFAULT_TOP_K: z.coerce.number().int().min(1).max(50).default(5),
     RETRIEVAL_MAX_TOP_K: z.coerce.number().int().min(1).max(100).default(20),
     RETRIEVAL_MIN_SIMILARITY: z.coerce.number().min(-1).max(1).default(0),
+    RETRIEVAL_HYBRID_VECTOR_WEIGHT: z.coerce.number().min(0).max(10).default(0.7),
+    RETRIEVAL_HYBRID_KEYWORD_WEIGHT: z.coerce.number().min(0).max(10).default(0.3),
+    RETRIEVAL_RRF_K: z.coerce.number().int().min(1).max(500).default(60),
+    RETRIEVAL_HNSW_EF_SEARCH: z.coerce.number().int().min(10).max(500).default(64),
   })
   .refine((data) => data.INGESTION_CHUNK_OVERLAP_CHARS < data.INGESTION_CHUNK_SIZE_CHARS, {
     message: "INGESTION_CHUNK_OVERLAP_CHARS must be strictly less than INGESTION_CHUNK_SIZE_CHARS",

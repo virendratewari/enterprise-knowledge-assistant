@@ -8,6 +8,7 @@ import type { RetrievalService } from "./retrieval.service.js";
 
 const searchBodySchema = z.object({
   query: z.string().trim().min(1, "Query is required").max(2000, "Query is too long"),
+  mode: z.enum(["semantic", "keyword", "hybrid"]).optional(),
   topK: z.number().int().min(1).max(100).optional(),
   minSimilarity: z.number().min(-1).max(1).optional(),
   documentIds: z.array(z.string().uuid()).max(50).optional(),
@@ -33,6 +34,7 @@ export function createRetrievalRouter(deps: RetrievalRouterDeps): Router {
 
       const payload: RetrievalSearchRequestDto = {
         query: parsed.data.query,
+        ...(parsed.data.mode !== undefined ? { mode: parsed.data.mode } : {}),
         ...(parsed.data.topK !== undefined ? { topK: parsed.data.topK } : {}),
         ...(parsed.data.minSimilarity !== undefined
           ? { minSimilarity: parsed.data.minSimilarity }
@@ -40,7 +42,7 @@ export function createRetrievalRouter(deps: RetrievalRouterDeps): Router {
         ...(parsed.data.documentIds !== undefined ? { documentIds: parsed.data.documentIds } : {}),
       };
 
-      const result = await deps.retrievalService.searchSemantic(auth, payload);
+      const result = await deps.retrievalService.search(auth, payload);
       sendSuccess(res, 200, result);
     } catch (error) {
       next(error);

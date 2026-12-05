@@ -26,9 +26,9 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 - **`POST /api/documents/:id/ingest`** — Extracts, normalizes, chunks, and embeds (`nomic-embed-text`, 768-dim) the stored document into `document_chunks` in controlled batches with partial-failure resumption and idempotent `ingestion_jobs` tracking (optional JSON body `{ "force": true }` to re-ingest a `READY` document).
 - **`DELETE /api/documents/:id`** — Deletes the document, cascades DB chunks/jobs/permissions, and removes the stored file.
 
-## Retrieval (`SCRUM-19`)
+## Retrieval (`SCRUM-19`, `SCRUM-20`)
 
-- **`POST /api/retrieval/search`** — Requires `x-user-id` and `x-organization-id` headers. Embeds the query via `nomic-embed-text` and runs parameterized `pgvector` cosine-similarity search across `READY` documents authorized for the user (`is_restricted = false`, uploader, or matching `document_permissions` user/role grant). Accepts `{ "query": string, "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[] }`.
+- **`POST /api/retrieval/search`** — Requires `x-user-id` and `x-organization-id` headers. Supports `"semantic" | "keyword" | "hybrid"` retrieval modes (default `RETRIEVAL_DEFAULT_MODE=hybrid`) across `READY` documents authorized for the user (`is_restricted = false`, uploader, or matching `document_permissions` user/role grant). `semantic` uses parameterized `pgvector` HNSW cosine-similarity search with configurable `hnsw.ef_search`; `keyword` uses PostgreSQL GIN-indexed `to_tsvector('english', content)` + `websearch_to_tsquery` + `ts_rank_cd`; `hybrid` combines both via weighted Reciprocal Rank Fusion (RRF). Accepts `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[] }` and returns chunks with `similarity`, optional `keywordScore` / `hybridScore`, and `matchedBy`.
 
 ## Development Workspace Context
 

@@ -81,9 +81,14 @@ describe("Semantic retrieval API integration (pgvector + Ollama)", () => {
       embeddingProvider,
       chunkVectorRepo,
       config: {
+        defaultMode: "hybrid",
         defaultTopK: 5,
         maxTopK: 20,
         defaultMinSimilarity: -1,
+        hybridVectorWeight: 0.7,
+        hybridKeywordWeight: 0.3,
+        rrfK: 60,
+        hnswEfSearch: 64,
       },
     });
     const resolveAuthContext = createMembershipContextResolver(orgRepo);
