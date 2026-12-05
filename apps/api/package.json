@@ -12,7 +12,8 @@
     "test": "vitest run",
     "lint": "oxlint src tests",
     "db:generate": "prisma generate",
-    "db:migrate": "prisma migrate deploy"
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@eka/shared": "*",

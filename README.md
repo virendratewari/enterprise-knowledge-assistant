@@ -45,13 +45,16 @@ ollama pull qwen2.5-coder:14b
    npm run build
    ```
 
-3. **Start PostgreSQL (`pgvector`):**
+3. **Start PostgreSQL (`pgvector`), run migrations, and seed dev data:**
 
    ```bash
    npm run db:up
+   npm run db:migrate
+   npm run db:generate
+   npm run db:seed
    ```
 
-   This uses `docker compose` if available, or falls back to `podman` using the `docker.io/pgvector/pgvector:pg17` image and automatically enables the `vector` extension.
+   This uses `docker compose` if available, or falls back to `podman` using the `docker.io/pgvector/pgvector:pg17` image, applies the Prisma + `pgvector` schema migration, generates the Prisma 7 client, and seeds the `acme-corp` development tenant.
 
 4. **Start the API and React frontend:**
 
