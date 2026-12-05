@@ -30,6 +30,10 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 
 - **`POST /api/retrieval/search`** — Requires `x-user-id` and `x-organization-id` headers. Supports `"semantic" | "keyword" | "hybrid"` retrieval modes (default `RETRIEVAL_DEFAULT_MODE=hybrid`) across `READY` documents authorized for the user (`is_restricted = false`, uploader, or matching `document_permissions` user/role grant). `semantic` uses parameterized `pgvector` HNSW cosine-similarity search with configurable `hnsw.ef_search`; `keyword` uses PostgreSQL GIN-indexed `to_tsvector('english', content)` + `websearch_to_tsquery` + `ts_rank_cd`; `hybrid` combines both via weighted Reciprocal Rank Fusion (RRF). Accepts `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[] }` and returns chunks with `similarity`, optional `keywordScore` / `hybridScore`, and `matchedBy`.
 
+## RAG Question Answering (`SCRUM-21`)
+
+- **`POST /api/rag/ask`** — Requires `x-user-id` and `x-organization-id` headers. Executes authorized retrieval, assembles token-budgeted `<context>` (`RAG_MAX_CONTEXT_TOKENS`), prompts Ollama `qwen2.5-coder:14b` with grounding & prompt-injection guardrails, short-circuits or flags `insufficientEvidence` when evidence is missing/weak, and returns `{ query, answer, insufficientEvidence, mode, model, citations, tokenUsage, latencyMs }`. Accepts `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[] }`.
+
 ## Development Workspace Context
 
 - **`GET /api/workspace/context`** _(non-production only)_ — Lists seeded/active organizations and member profiles (excluding credentials) so the frontend workspace switcher can attach valid `x-user-id` / `x-organization-id` headers prior to Phase 8 JWT authentication.

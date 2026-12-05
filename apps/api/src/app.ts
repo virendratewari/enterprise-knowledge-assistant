@@ -9,6 +9,8 @@ import type { DocumentService } from "./modules/documents/document.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import type { IngestionService } from "./modules/ingestion/ingestion.service.js";
+import { createRagRouter } from "./modules/rag/rag.routes.js";
+import type { RagService } from "./modules/rag/rag.service.js";
 import { createRetrievalRouter } from "./modules/retrieval/retrieval.routes.js";
 import type { RetrievalService } from "./modules/retrieval/retrieval.service.js";
 import type { Router } from "express";
@@ -27,6 +29,10 @@ export interface AppDependencies {
   };
   retrieval?: {
     retrievalService: RetrievalService;
+    resolveAuthContext: RequestContextResolver;
+  };
+  rag?: {
+    ragService: RagService;
     resolveAuthContext: RequestContextResolver;
   };
 }
@@ -63,6 +69,10 @@ export function createApp(deps: AppDependencies): Express {
 
   if (deps.retrieval) {
     app.use("/api/retrieval", createRetrievalRouter(deps.retrieval));
+  }
+
+  if (deps.rag) {
+    app.use("/api/rag", createRagRouter(deps.rag));
   }
 
   app.use(notFoundHandler);

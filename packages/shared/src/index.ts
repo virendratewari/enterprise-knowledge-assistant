@@ -153,3 +153,46 @@ export interface RetrievalSearchResponseData {
   latencyMs: number;
   results: RetrievedChunkDto[];
 }
+
+export interface RagCitationDto {
+  citationIndex: number;
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  documentOriginalName: string;
+  chunkIndex: number;
+  similarity: number;
+  keywordScore?: number;
+  hybridScore?: number;
+  excerpt: string;
+}
+
+export interface RagTokenUsageDto {
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  contextTokens: number;
+}
+
+export interface RagQueryRequestDto {
+  query: string;
+  mode?: RetrievalMode;
+  topK?: number;
+  minSimilarity?: number;
+  documentIds?: string[];
+}
+
+export interface RagQueryResponseData {
+  query: string;
+  answer: string;
+  insufficientEvidence: boolean;
+  mode: RetrievalMode;
+  model: string;
+  citations: RagCitationDto[];
+  tokenUsage: RagTokenUsageDto;
+  latencyMs: {
+    retrievalMs: number;
+    generationMs: number;
+    totalMs: number;
+  };
+}
