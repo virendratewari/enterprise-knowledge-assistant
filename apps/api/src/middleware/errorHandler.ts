@@ -1,13 +1,30 @@
 import type { ApiErrorDetail, ApiErrorResponse } from "@eka/shared";
 import type { NextFunction, Request, Response } from "express";
-import { AppError, NotFoundError } from "../shared/errors.js";
+import multer from "multer";
+import {
+  AppError,
+  NotFoundError,
+  PayloadTooLargeError,
+  ValidationError,
+} from "../shared/errors.js";
 
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
   next(new NotFoundError(`Route not found: ${req.method} ${req.originalUrl}`));
 }
 
+function normalizeError(err: unknown): unknown {
+  if (err instanceof multer.MulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return new PayloadTooLargeError("Uploaded file exceeds the configured size limit");
+    }
+    return new ValidationError(err.message);
+  }
+  return err;
+}
+
 export function createErrorHandler(isProduction: boolean) {
-  return (err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
+  return (rawErr: unknown, _req: Request, res: Response, _next: NextFunction): void => {
+    const err = normalizeError(rawErr);
     const isAppError = err instanceof AppError;
     const statusCode = isAppError ? err.statusCode : 500;
     const code = isAppError ? err.code : "INTERNAL_SERVER_ERROR";

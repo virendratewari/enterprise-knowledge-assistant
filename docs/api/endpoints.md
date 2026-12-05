@@ -1,34 +1,26 @@
-# API Endpoints (Phase 1)
+# API Endpoints
 
 All responses use a consistent JSON envelope defined in `@eka/shared`:
 
 - Success: `{ "success": true, "data": ..., "timestamp": "..." }`
 - Error: `{ "success": false, "error": { "code": "...", "message": "...", "details?": ... }, "timestamp": "..." }`
 
-## `GET /api/health`
+## Health & Readiness
 
-Liveness check indicating the Express API process is running.
+### `GET /api/health`
 
-- **200 OK:**
-  ```json
-  {
-    "success": true,
-    "data": {
-      "status": "ok",
-      "service": "@eka/api",
-      "environment": "development",
-      "uptimeSeconds": 12
-    },
-    "timestamp": "2026-12-06T00:00:00.000Z"
-  }
-  ```
+Liveness check indicating the Express API process is running (`200 OK`).
 
-## `GET /api/ready`
+### `GET /api/ready`
 
-Readiness check verifying:
+Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-embed-text`, `qwen2.5-coder:14b`) availability (`200 OK` when `"ready"`, `503` when `"degraded"`).
 
-1. PostgreSQL connectivity and `vector` (`pgvector`) extension availability.
-2. Ollama HTTP reachability and presence of configured `OLLAMA_EMBED_MODEL` and `OLLAMA_CHAT_MODEL`.
+## Documents (`SCRUM-14`)
 
-- **200 OK** when all dependencies report `"up"` (`data.status = "ready"`).
-- **503 Service Unavailable** when any dependency reports `"down"` (`data.status = "degraded"`).
+> **Authentication context:** Document endpoints require `x-user-id` and `x-organization-id` UUID headers verified against `memberships` (replaced by JWT authentication in Phase 8 / `SCRUM-24`).
+
+- **`POST /api/documents/upload`** — Multipart form (`file` field; optional `title`, `isRestricted`). Validates `.pdf`, `.docx`, `.txt` MIME type, magic-byte header, and size (`UPLOAD_MAX_FILE_SIZE_MB`), rejects duplicates (`409 Conflict`), writes file to `UPLOAD_DIR`, and creates `Document` (`PENDING`) + `IngestionJob` (`QUEUED`).
+- **`GET /api/documents`** — Lists documents in the organization accessible to the user.
+- **`GET /api/documents/:id`** — Returns document metadata (`404` if missing or restricted without access).
+- **`GET /api/documents/:id/status`** — Returns document status and latest `IngestionJob` details.
+- **`DELETE /api/documents/:id`** — Deletes the document, cascades DB chunks/jobs/permissions, and removes the stored file.
