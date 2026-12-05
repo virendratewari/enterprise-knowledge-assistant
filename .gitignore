@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+build/
+coverage/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Prisma generated files
+apps/api/src/generated/
+
+# Logs
+*.log
+logs/
+
+# Uploads and temporary files
+uploads/
+tmp/
+temp/
+
+# IDE
+.vscode/*
+!.vscode/extensions.json
+
+# OS
+.DS_Store
+Thumbs.db
