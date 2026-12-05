@@ -32,5 +32,6 @@ Keep clear separation inside `apps/api/src/`:
 ## 4. Testing & App Factory
 
 - Keep `createApp(deps)` (`src/app.ts`) decoupled from `server.ts` so Supertest suites run fast in-memory without binding ports.
+- Always update `/dev.http` (alongside `docs/api/endpoints.md`) whenever new API endpoints, headers, or request payloads are created or modified.
 - Use `.js` extensions on relative ESM TypeScript imports (`module: "nodenext"`).
 - Write Vitest unit tests for pure logic (validation, chunking, prompt assembly, permission checks) and Supertest/integration tests for HTTP routes, auth boundaries, and database/pgvector queries.

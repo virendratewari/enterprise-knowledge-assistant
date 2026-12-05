@@ -25,5 +25,5 @@ Follow this sequence for every backend story in `SCRUM`:
    - For repository/vector stories, verify against the running `eka-postgres` container.
 5. **Verification & Documentation**
    - Run `npm run format && npm run build && npm run typecheck && npm run lint && npm run test && npm run format:check`.
-   - Update `docs/api/endpoints.md`, `docs/architecture/overview.md`, and ADRs in `docs/decisions/` if contracts or architecture changed.
+   - Update `docs/api/endpoints.md`, `dev.http`, `docs/architecture/overview.md`, and ADRs in `docs/decisions/` whenever API routes, payloads, contracts, or architecture change.
    - Transition the Jira story to `Done` (`--transition-id "41"`) with a verification summary comment.

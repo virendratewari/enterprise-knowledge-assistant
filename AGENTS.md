@@ -17,7 +17,7 @@ Follow the working agreement in `enterprise_knowledge_assistant_implementation_p
 
 1. **Ticket-driven execution:** Work systematically from Jira (`SCRUM` on `virendrarg.atlassian.net`). Before starting a story, transition it to `In Progress`; after verification passes, transition it to `Done` with a concise summary comment.
 2. **Design before code:** Clarify concept, component boundaries, failure modes, and tenant/security impact before editing.
-3. **Documentation integrity:** Keep `README.md`, `docs/architecture/overview.md`, `docs/api/endpoints.md`, and ADRs in `docs/decisions/` updated whenever architecture, endpoints, or schema change.
+3. **Documentation & HTTP collection integrity:** Keep `README.md`, `docs/architecture/overview.md`, `docs/api/endpoints.md`, ADRs in `docs/decisions/`, and the root `dev.http` request collection updated whenever architecture, endpoints, payloads, or schema change.
 
 ## 3. Code Quality & Tooling
 
