@@ -5,6 +5,8 @@ import helmet from "helmet";
 import { createErrorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import type { RequestContextResolver } from "./middleware/requestContext.js";
 import { requestLogger } from "./middleware/requestLogger.js";
+import { createChatRouter } from "./modules/chat/chat.routes.js";
+import type { ChatService } from "./modules/chat/chat.service.js";
 import type { DocumentService } from "./modules/documents/document.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
@@ -33,6 +35,10 @@ export interface AppDependencies {
   };
   rag?: {
     ragService: RagService;
+    resolveAuthContext: RequestContextResolver;
+  };
+  chat?: {
+    chatService: ChatService;
     resolveAuthContext: RequestContextResolver;
   };
 }
@@ -73,6 +79,16 @@ export function createApp(deps: AppDependencies): Express {
 
   if (deps.rag) {
     app.use("/api/rag", createRagRouter(deps.rag));
+  }
+
+  if (deps.chat) {
+    app.use(
+      "/api/chat",
+      createChatRouter({
+        ...deps.chat,
+        isProduction: deps.environment === "production",
+      }),
+    );
   }
 
   app.use(notFoundHandler);

@@ -34,6 +34,16 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 
 - **`POST /api/rag/ask`** — Requires `x-user-id` and `x-organization-id` headers. Executes authorized retrieval, assembles token-budgeted `<context>` (`RAG_MAX_CONTEXT_TOKENS`), prompts Ollama `qwen2.5-coder:14b` with grounding & prompt-injection guardrails, short-circuits or flags `insufficientEvidence` when evidence is missing/weak, and returns `{ query, answer, insufficientEvidence, mode, model, citations, tokenUsage, latencyMs }`. Accepts `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[] }`.
 
+## Chat Sessions & SSE Streaming (`SCRUM-22`)
+
+> Requires `x-user-id` and `x-organization-id` headers. Sessions are strictly isolated by `(organizationId, userId)`.
+
+- **`POST /api/chat/sessions`** — Creates a chat session (`{ "title"?: string }`, defaults to `"New Chat Session"`).
+- **`GET /api/chat/sessions`** — Lists the user's chat sessions in the organization ordered by `updatedAt DESC` with `messageCount`.
+- **`DELETE /api/chat/sessions/:id`** — Deletes the owned chat session and cascades `chat_messages`.
+- **`GET /api/chat/:id/messages`** — Returns session metadata and persisted messages ordered chronologically (`createdAt ASC`) with citations and `tokenUsage`.
+- **`POST /api/chat/:id/messages`** — Sends `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[], "stream"?: boolean }`, loads prior session turns as history, and persists `(USER, ASSISTANT)` atomically only if generation succeeds. Set `"stream": true` or `Accept: text/event-stream` for SSE events (`meta`, `token`, `done`, or `error`).
+
 ## Development Workspace Context
 
 - **`GET /api/workspace/context`** _(non-production only)_ — Lists seeded/active organizations and member profiles (excluding credentials) so the frontend workspace switcher can attach valid `x-user-id` / `x-organization-id` headers prior to Phase 8 JWT authentication.
