@@ -74,6 +74,12 @@ export class LlmGenerationError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  constructor(message = "Rate limit exceeded. Please retry later.", details?: unknown) {
+    super(message, 429, "RATE_LIMIT_EXCEEDED", details);
+  }
+}
+
 export class ServiceUnavailableError extends AppError {
   constructor(message: string, details?: unknown) {
     super(message, 503, "SERVICE_UNAVAILABLE", details);

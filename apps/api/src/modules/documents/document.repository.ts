@@ -418,6 +418,86 @@ export function createDocumentRepository(prisma: PrismaClient) {
       });
     },
 
+    async listPermissionsForDocument(documentId: string, organizationId: string) {
+      return prisma.documentPermission.findMany({
+        where: { documentId, organizationId },
+        orderBy: { createdAt: "asc" },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              name: true,
+            },
+          },
+          role: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
+        },
+      });
+    },
+
+    async upsertPermission(input: GrantDocumentPermissionInput) {
+      const hasUser = input.userId !== undefined;
+      const hasRole = input.roleId !== undefined;
+      if (hasUser === hasRole) {
+        throw new Error("Document permission must target exactly one of userId or roleId");
+      }
+
+      const accessLevel = input.accessLevel ?? "READ";
+
+      const existing = await prisma.documentPermission.findFirst({
+        where: {
+          documentId: input.documentId,
+          organizationId: input.organizationId,
+          ...(input.userId !== undefined ? { userId: input.userId } : { roleId: input.roleId! }),
+        },
+      });
+
+      const permission = existing
+        ? await prisma.documentPermission.update({
+            where: { id: existing.id },
+            data: { accessLevel },
+            include: {
+              user: { select: { id: true, email: true, name: true } },
+              role: { select: { id: true, name: true } },
+            },
+          })
+        : await prisma.documentPermission.create({
+            data: {
+              documentId: input.documentId,
+              organizationId: input.organizationId,
+              userId: input.userId ?? null,
+              roleId: input.roleId ?? null,
+              accessLevel,
+            },
+            include: {
+              user: { select: { id: true, email: true, name: true } },
+              role: { select: { id: true, name: true } },
+            },
+          });
+
+      return permission;
+    },
+
+    async deletePermission(
+      permissionId: string,
+      documentId: string,
+      organizationId: string,
+    ): Promise<number> {
+      const result = await prisma.documentPermission.deleteMany({
+        where: {
+          id: permissionId,
+          documentId,
+          organizationId,
+        },
+      });
+      return result.count;
+    },
+
     async createIngestionJob(documentId: string, organizationId: string): Promise<IngestionJob> {
       return prisma.ingestionJob.create({
         data: {

@@ -49,6 +49,9 @@ const envSchema = z
       .enum(["true", "false"])
       .optional()
       .transform((value) => (value === undefined ? undefined : value === "true")),
+    RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
+    RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(5).max(10000).default(120),
+    AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(3).max(1000).default(20),
   })
   .refine((data) => data.INGESTION_CHUNK_OVERLAP_CHARS < data.INGESTION_CHUNK_SIZE_CHARS, {
     message: "INGESTION_CHUNK_OVERLAP_CHARS must be strictly less than INGESTION_CHUNK_SIZE_CHARS",

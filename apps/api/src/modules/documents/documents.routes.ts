@@ -1,7 +1,8 @@
-import type { DocumentListResponseData } from "@eka/shared";
+import type { DocumentListResponseData, GrantDocumentPermissionRequestDto } from "@eka/shared";
 import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
+import { requireContentWritePermission } from "../../middleware/rbac.js";
 import { getAuthContext, type RequestContextResolver } from "../../middleware/requestContext.js";
 import { ValidationError } from "../../shared/errors.js";
 import { sendSuccess } from "../../shared/http.js";
@@ -26,6 +27,21 @@ const uploadBodySchema = z.object({
     .optional(),
 });
 
+const permissionIdParamsSchema = z.object({
+  id: z.string().uuid("Document ID must be a valid UUID"),
+  permissionId: z.string().uuid("Permission ID must be a valid UUID"),
+});
+
+const grantPermissionBodySchema = z
+  .object({
+    userId: z.string().uuid("userId must be a valid UUID").optional(),
+    roleName: z.enum(["ADMIN", "MEMBER", "VIEWER"]).optional(),
+    accessLevel: z.enum(["READ", "WRITE", "ADMIN"]).optional(),
+  })
+  .refine((data) => (data.userId !== undefined) !== (data.roleName !== undefined), {
+    message: "Provide exactly one of userId or roleName",
+  });
+
 export interface DocumentsRouterDeps {
   documentService: DocumentService;
   ingestionService?: IngestionService;
@@ -33,7 +49,7 @@ export interface DocumentsRouterDeps {
   maxUploadBytes: number;
 }
 
-function parseDocumentId(rawId: string | undefined): string {
+function parseDocumentId(rawId: unknown): string {
   const result = documentIdParamsSchema.safeParse({ id: rawId });
   if (!result.success) {
     throw new ValidationError(result.error.issues.map((issue) => issue.message).join("; "));
@@ -53,29 +69,36 @@ export function createDocumentsRouter(deps: DocumentsRouterDeps): Router {
 
   router.use(deps.resolveAuthContext);
 
-  router.post("/upload", upload.single("file"), async (req, res, next) => {
-    try {
-      const auth = getAuthContext(res);
-      if (!req.file) {
-        throw new ValidationError('Missing file upload in "file" multipart field');
+  router.post(
+    "/upload",
+    requireContentWritePermission,
+    upload.single("file"),
+    async (req, res, next) => {
+      try {
+        const auth = getAuthContext(res);
+        if (!req.file) {
+          throw new ValidationError('Missing file upload in "file" multipart field');
+        }
+
+        const parsedBody = uploadBodySchema.safeParse(req.body);
+        if (!parsedBody.success) {
+          throw new ValidationError(
+            parsedBody.error.issues.map((issue) => issue.message).join("; "),
+          );
+        }
+
+        const result = await deps.documentService.uploadDocument(auth, {
+          file: req.file,
+          title: parsedBody.data.title,
+          isRestricted: parsedBody.data.isRestricted,
+        });
+
+        sendSuccess(res, 201, result);
+      } catch (error) {
+        next(error);
       }
-
-      const parsedBody = uploadBodySchema.safeParse(req.body);
-      if (!parsedBody.success) {
-        throw new ValidationError(parsedBody.error.issues.map((issue) => issue.message).join("; "));
-      }
-
-      const result = await deps.documentService.uploadDocument(auth, {
-        file: req.file,
-        title: parsedBody.data.title,
-        isRestricted: parsedBody.data.isRestricted,
-      });
-
-      sendSuccess(res, 201, result);
-    } catch (error) {
-      next(error);
-    }
-  });
+    },
+  );
 
   router.get("/", async (_req, res, next) => {
     try {
@@ -112,7 +135,7 @@ export function createDocumentsRouter(deps: DocumentsRouterDeps): Router {
 
   if (deps.ingestionService) {
     const ingestionService = deps.ingestionService;
-    router.post("/:id/ingest", async (req, res, next) => {
+    router.post("/:id/ingest", requireContentWritePermission, async (req, res, next) => {
       try {
         const auth = getAuthContext(res);
         const documentId = parseDocumentId(req.params.id);
@@ -133,7 +156,7 @@ export function createDocumentsRouter(deps: DocumentsRouterDeps): Router {
     });
   }
 
-  router.delete("/:id", async (req, res, next) => {
+  router.delete("/:id", requireContentWritePermission, async (req, res, next) => {
     try {
       const auth = getAuthContext(res);
       const documentId = parseDocumentId(req.params.id);
@@ -143,6 +166,71 @@ export function createDocumentsRouter(deps: DocumentsRouterDeps): Router {
       next(error);
     }
   });
+
+  router.get("/:id/permissions", async (req, res, next) => {
+    try {
+      const auth = getAuthContext(res);
+      const documentId = parseDocumentId(req.params.id);
+      const result = await deps.documentService.listDocumentPermissions(auth, documentId);
+      sendSuccess(res, 200, result);
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post("/:id/permissions", requireContentWritePermission, async (req, res, next) => {
+    try {
+      const auth = getAuthContext(res);
+      const documentId = parseDocumentId(req.params.id);
+      const parsed = grantPermissionBodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        throw new ValidationError(parsed.error.issues.map((issue) => issue.message).join("; "));
+      }
+
+      const payload: GrantDocumentPermissionRequestDto = {
+        ...(parsed.data.userId !== undefined ? { userId: parsed.data.userId } : {}),
+        ...(parsed.data.roleName !== undefined ? { roleName: parsed.data.roleName } : {}),
+        ...(parsed.data.accessLevel !== undefined ? { accessLevel: parsed.data.accessLevel } : {}),
+      };
+
+      const permission = await deps.documentService.grantDocumentPermission(
+        auth,
+        documentId,
+        payload,
+      );
+      sendSuccess(res, 201, { permission });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.delete(
+    "/:id/permissions/:permissionId",
+    requireContentWritePermission,
+    async (req, res, next) => {
+      try {
+        const auth = getAuthContext(res);
+        const parsedParams = permissionIdParamsSchema.safeParse({
+          id: req.params.id,
+          permissionId: req.params.permissionId,
+        });
+        if (!parsedParams.success) {
+          throw new ValidationError(
+            parsedParams.error.issues.map((issue) => issue.message).join("; "),
+          );
+        }
+
+        const result = await deps.documentService.revokeDocumentPermission(
+          auth,
+          parsedParams.data.id,
+          parsedParams.data.permissionId,
+        );
+        sendSuccess(res, 200, result);
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
 
   return router;
 }
