@@ -7,6 +7,7 @@ import {
   PayloadTooLargeError,
   ValidationError,
 } from "../shared/errors.js";
+import { redactSensitiveText } from "../shared/securityRedaction.js";
 
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction): void {
   next(new NotFoundError(`Route not found: ${req.method} ${req.originalUrl}`));
@@ -28,19 +29,17 @@ export function createErrorHandler(isProduction: boolean) {
     const isAppError = err instanceof AppError;
     const statusCode = isAppError ? err.statusCode : 500;
     const code = isAppError ? err.code : "INTERNAL_SERVER_ERROR";
+    const rawMessage = err instanceof Error ? err.message : "Unexpected server error";
+    const safeMessage = redactSensitiveText(rawMessage);
     const message =
-      isAppError || !isProduction
-        ? err instanceof Error
-          ? err.message
-          : "Unexpected server error"
-        : "An unexpected internal error occurred";
+      isAppError || !isProduction ? safeMessage : "An unexpected internal error occurred";
 
     if (!isAppError || !err.isOperational) {
       console.error(
         JSON.stringify({
           level: "error",
           code,
-          message: err instanceof Error ? err.message : String(err),
+          message: safeMessage,
           timestamp: new Date().toISOString(),
         }),
       );

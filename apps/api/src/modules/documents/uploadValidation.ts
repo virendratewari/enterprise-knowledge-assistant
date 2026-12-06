@@ -43,7 +43,10 @@ function stripControlChars(input: string): string {
 export function sanitizeFilename(rawName: string): string {
   const base = path.basename(rawName.replace(/\\/g, "/"));
   const cleaned = stripControlChars(base).trim();
-  return cleaned.length > 0 ? cleaned.slice(0, 255) : "document";
+  if (cleaned.length === 0 || cleaned === "." || cleaned === "..") {
+    return "document";
+  }
+  return cleaned.slice(0, 255);
 }
 
 function normalizeMimeType(rawMime: string): string {
