@@ -5,6 +5,8 @@ import { createPrismaClient } from "./infrastructure/db/prisma.js";
 import { createOllamaClient } from "./infrastructure/ollama/client.js";
 import { createLocalFileStorage } from "./infrastructure/storage/fileStorage.js";
 import { createMembershipContextResolver } from "./middleware/requestContext.js";
+import { createChatRepository } from "./modules/chat/chat.repository.js";
+import { createChatService } from "./modules/chat/chat.service.js";
 import { createDocumentRepository } from "./modules/documents/document.repository.js";
 import { createDocumentService } from "./modules/documents/document.service.js";
 import { createOllamaEmbeddingProvider } from "./modules/embeddings/embedding.service.js";
@@ -88,6 +90,11 @@ const ragService = createRagService({
     temperature: env.RAG_TEMPERATURE,
   },
 });
+const chatRepo = createChatRepository(prisma);
+const chatService = createChatService({
+  chatRepo,
+  ragService,
+});
 
 const app = createApp({
   environment: env.NODE_ENV,
@@ -109,6 +116,10 @@ const app = createApp({
   },
   rag: {
     ragService,
+    resolveAuthContext,
+  },
+  chat: {
+    chatService,
     resolveAuthContext,
   },
 });

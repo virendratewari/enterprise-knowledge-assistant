@@ -196,3 +196,72 @@ export interface RagQueryResponseData {
     totalMs: number;
   };
 }
+
+export type ChatMessageRoleType = "USER" | "ASSISTANT" | "SYSTEM";
+
+export interface ChatSessionSummaryDto {
+  id: string;
+  organizationId: string;
+  userId: string;
+  title: string;
+  messageCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateChatSessionRequestDto {
+  title?: string;
+}
+
+export interface CreateChatSessionResponseData {
+  session: ChatSessionSummaryDto;
+}
+
+export interface ChatSessionListResponseData {
+  sessions: ChatSessionSummaryDto[];
+}
+
+export interface DeleteChatSessionResponseData {
+  deleted: true;
+  sessionId: string;
+}
+
+export interface ChatMessageDto {
+  id: string;
+  sessionId: string;
+  role: ChatMessageRoleType;
+  content: string;
+  citations: RagCitationDto[] | null;
+  tokenUsage: RagTokenUsageDto | null;
+  createdAt: string;
+}
+
+export interface ChatMessageListResponseData {
+  session: ChatSessionSummaryDto;
+  messages: ChatMessageDto[];
+}
+
+export interface SendChatMessageRequestDto {
+  query: string;
+  mode?: RetrievalMode;
+  topK?: number;
+  minSimilarity?: number;
+  documentIds?: string[];
+  stream?: boolean;
+}
+
+export interface SendChatMessageResponseData {
+  sessionId: string;
+  userMessage: ChatMessageDto;
+  assistantMessage: ChatMessageDto;
+  insufficientEvidence: boolean;
+  mode: RetrievalMode;
+  model: string;
+  citations: RagCitationDto[];
+  tokenUsage: RagTokenUsageDto;
+  latencyMs: {
+    retrievalMs: number;
+    generationMs: number;
+    totalMs: number;
+  };
+}

@@ -5,7 +5,7 @@ import type {
   RetrievalMode,
 } from "@eka/shared";
 import type { RequestAuthContext } from "../../middleware/requestContext.js";
-import { ValidationError } from "../../shared/errors.js";
+import { LlmGenerationError, ValidationError } from "../../shared/errors.js";
 import { normalizeExtractedText } from "../ingestion/textNormalizer.js";
 import type { RetrievalService } from "../retrieval/retrieval.service.js";
 import {
@@ -44,6 +44,23 @@ export interface PreparedRagPrompt {
   citations: RagCitationDto[];
   messages: LlmChatMessage[];
 }
+
+export type RagStreamEvent =
+  | {
+      type: "meta";
+      mode: RetrievalMode;
+      model: string;
+      citations: RagCitationDto[];
+      insufficientEvidence: boolean;
+    }
+  | {
+      type: "token";
+      delta: string;
+    }
+  | {
+      type: "complete";
+      response: RagQueryResponseData;
+    };
 
 export function isInsufficientEvidenceAnswer(answer: string): boolean {
   const normalized = answer.trim().toLowerCase();
@@ -193,6 +210,124 @@ export function createRagService(deps: RagServiceDeps) {
           retrievalMs: prepared.retrievalMs,
           generationMs,
           totalMs,
+        },
+      };
+    },
+
+    async *streamQuestion(
+      auth: RequestAuthContext,
+      input: RagQueryRequestDto,
+      options?: RagAnswerOptions,
+    ): AsyncIterable<RagStreamEvent> {
+      const totalStart = performance.now();
+      const prepared = await prepareQuestion(auth, input, {
+        history: options?.history,
+      });
+
+      if (!prepared.hasSufficientEvidence) {
+        yield {
+          type: "meta",
+          mode: prepared.mode,
+          model: llmProvider.modelName,
+          citations: [],
+          insufficientEvidence: true,
+        };
+        yield {
+          type: "token",
+          delta: DEFAULT_INSUFFICIENT_EVIDENCE_MESSAGE,
+        };
+        yield {
+          type: "complete",
+          response: {
+            query: prepared.query,
+            answer: DEFAULT_INSUFFICIENT_EVIDENCE_MESSAGE,
+            insufficientEvidence: true,
+            mode: prepared.mode,
+            model: llmProvider.modelName,
+            citations: [],
+            tokenUsage: {
+              promptTokens: 0,
+              completionTokens: 0,
+              totalTokens: 0,
+              contextTokens: 0,
+            },
+            latencyMs: {
+              retrievalMs: prepared.retrievalMs,
+              generationMs: 0,
+              totalMs: Math.round(performance.now() - totalStart),
+            },
+          },
+        };
+        return;
+      }
+
+      yield {
+        type: "meta",
+        mode: prepared.mode,
+        model: llmProvider.modelName,
+        citations: prepared.citations,
+        insufficientEvidence: false,
+      };
+
+      const genStart = performance.now();
+      let accumulated = "";
+      let resolvedModel = llmProvider.modelName;
+      let promptTokens = 0;
+      let completionTokens = 0;
+
+      for await (const chunk of llmProvider.streamChat(prepared.messages, {
+        temperature: config.temperature,
+        signal: options?.signal,
+      })) {
+        if (options?.signal?.aborted) {
+          throw new LlmGenerationError("Generation aborted before completion");
+        }
+        if (chunk.model) {
+          resolvedModel = chunk.model;
+        }
+        if (chunk.promptTokens !== undefined) {
+          promptTokens = chunk.promptTokens;
+        }
+        if (chunk.completionTokens !== undefined) {
+          completionTokens = chunk.completionTokens;
+        }
+        if (chunk.delta.length > 0) {
+          accumulated += chunk.delta;
+          yield {
+            type: "token",
+            delta: chunk.delta,
+          };
+        }
+      }
+
+      const finalAnswer = accumulated.trim();
+      if (!finalAnswer) {
+        throw new LlmGenerationError("Ollama chat stream returned empty content");
+      }
+
+      const generationMs = Math.round(performance.now() - genStart);
+      const totalMs = Math.round(performance.now() - totalStart);
+
+      yield {
+        type: "complete",
+        response: {
+          query: prepared.query,
+          answer: finalAnswer,
+          insufficientEvidence: isInsufficientEvidenceAnswer(finalAnswer),
+          mode: prepared.mode,
+          model: resolvedModel,
+          citations: prepared.citations,
+          tokenUsage: {
+            promptTokens,
+            completionTokens,
+            totalTokens: promptTokens + completionTokens,
+            contextTokens: prepared.contextTokens,
+          },
+          latencyMs: {
+            retrievalMs: prepared.retrievalMs,
+            generationMs,
+            totalMs,
+          },
         },
       };
     },
