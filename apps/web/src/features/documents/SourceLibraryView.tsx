@@ -15,19 +15,21 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { StatusPill } from "../../components/StatusPill";
+import type { ClientAuthSession } from "../../services/authApi";
 import {
   deleteDocument,
   getDocumentStatus,
   ingestDocument,
   listDocuments,
   uploadDocument,
-  type AuthContextHeaders,
 } from "../../services/documentsApi";
 import { DocumentDetailsDrawer } from "./DocumentDetailsDrawer";
 import { UploadDropzoneCard, type UploadSubmission } from "./UploadDropzoneCard";
 
 interface SourceLibraryViewProps {
-  auth: AuthContextHeaders | null;
+  auth: ClientAuthSession | null;
+  isAdmin?: boolean;
+  canWrite?: boolean;
   initialSelectedDocumentId?: string | null;
 }
 
@@ -49,6 +51,8 @@ function getFileTypeBadge(
 
 export function SourceLibraryView({
   auth,
+  isAdmin = false,
+  canWrite = true,
   initialSelectedDocumentId = null,
 }: SourceLibraryViewProps) {
   const [documents, setDocuments] = useState<DocumentSummaryDto[]>([]);
@@ -65,7 +69,7 @@ export function SourceLibraryView({
   const [statusDetail, setStatusDetail] = useState<DocumentStatusResponseData | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
 
-  const fetchDocuments = useCallback(async (targetAuth: AuthContextHeaders) => {
+  const fetchDocuments = useCallback(async (targetAuth: ClientAuthSession) => {
     setLoading(true);
     setErrorMessage(null);
     try {
@@ -79,7 +83,7 @@ export function SourceLibraryView({
   }, []);
 
   const loadSelectedStatus = useCallback(
-    async (targetAuth: AuthContextHeaders, documentId: string) => {
+    async (targetAuth: ClientAuthSession, documentId: string) => {
       setLoadingStatus(true);
       try {
         const detail = await getDocumentStatus(targetAuth, documentId);
@@ -343,7 +347,22 @@ export function SourceLibraryView({
       </section>
 
       {/* Upload Dropzone */}
-      <UploadDropzoneCard onUpload={handleUpload} uploading={uploading} />
+      {canWrite ? (
+        <UploadDropzoneCard onUpload={handleUpload} uploading={uploading} />
+      ) : (
+        <div
+          role="note"
+          className="flex items-center gap-2.5 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+        >
+          <Lock className="h-4 w-4 shrink-0 text-amber-300" />
+          <span>
+            You have read-only <strong className="font-semibold">VIEWER</strong> access in this
+            organization. Uploading, re-indexing, and deleting documents require{" "}
+            <strong className="font-semibold">MEMBER</strong> or{" "}
+            <strong className="font-semibold">ADMIN</strong> role.
+          </span>
+        </div>
+      )}
 
       {bannerMessage && (
         <div
@@ -490,6 +509,9 @@ export function SourceLibraryView({
 
         {selectedDocument && (
           <DocumentDetailsDrawer
+            auth={auth}
+            isAdmin={isAdmin}
+            canWrite={canWrite}
             document={selectedDocument}
             statusDetail={statusDetail}
             loadingStatus={loadingStatus}

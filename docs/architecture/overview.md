@@ -26,7 +26,7 @@ enterprise-knowledge-assistant/
 - [x] **Phase 4:** Embedding generation (Ollama `nomic-embed-text` 768-dim provider, batching, retries, partial-progress pgvector persistence)
 - [x] **Phase 5:** Semantic & hybrid retrieval (pgvector cosine distance + HNSW `ef_search`, PostgreSQL GIN full-text search, weighted RRF hybrid ranking, tenant/document auth filters)
 - [x] **Phase 6:** RAG orchestration (context assembly, grounded Qwen 2.5 Coder 14B prompting, citations, insufficient-evidence handling, chat session persistence & SSE streaming)
-- [ ] **Phase 7:** React frontend (document library, Ask AI chat workspace with session history & SSE streaming complete via SCRUM-23; auth screens pending Phase 8)
+- [x] **Phase 7:** React frontend (auth/register screens, JWT auto-refresh & protected routes, organization switcher, access/audit governance UI, document library & sharing controls, Ask AI workspace with session history & SSE streaming)
 - [x] **Phase 8:** Enterprise security (JWT auth/refresh, scrypt password hashing, org membership RBAC, `document_permissions` API, API/auth rate limiting, security headers & tenant audit logs)
 - [ ] **Phase 9:** Performance & evaluation (background workers, Recall@K/MRR eval dataset)
 - [ ] **Phase 10:** Production readiness & deployment

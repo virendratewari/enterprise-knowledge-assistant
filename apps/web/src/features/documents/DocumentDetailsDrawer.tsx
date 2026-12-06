@@ -2,8 +2,13 @@ import type { DocumentStatusResponseData, DocumentSummaryDto } from "@eka/shared
 import { AlertTriangle, FileText, Lock, RefreshCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { StatusPill } from "../../components/StatusPill";
+import type { ClientAuthSession } from "../../services/authApi";
+import { DocumentPermissionsPanel } from "./DocumentPermissionsPanel";
 
 interface DocumentDetailsDrawerProps {
+  auth: ClientAuthSession;
+  isAdmin: boolean;
+  canWrite: boolean;
   document: DocumentSummaryDto | null;
   statusDetail: DocumentStatusResponseData | null;
   loadingStatus: boolean;
@@ -22,6 +27,9 @@ function formatDate(iso: string | null): string {
 }
 
 export function DocumentDetailsDrawer({
+  auth,
+  isAdmin,
+  canWrite,
   document,
   statusDetail,
   loadingStatus,
@@ -40,6 +48,7 @@ export function DocumentDetailsDrawer({
   const latestJob = statusDetail?.latestJob ?? null;
   const activeError = statusDetail?.errorMessage ?? document.errorMessage;
   const isReady = document.status === "READY";
+  const canDeleteDoc = canWrite && (isAdmin || document.uploadedById === auth.user.id);
 
   return (
     <aside
@@ -159,18 +168,22 @@ export function DocumentDetailsDrawer({
         )}
       </div>
 
+      <DocumentPermissionsPanel auth={auth} document={document} isAdmin={isAdmin} />
+
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4">
         <button
           type="button"
           onClick={() => void onReingest(document.id, isReady)}
-          disabled={busyAction || document.status === "PROCESSING"}
+          disabled={!canWrite || busyAction || document.status === "PROCESSING"}
           className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-3 py-2 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${busyAction ? "animate-spin" : ""}`} />
           {isReady ? "Re-index Document" : "Run / Retry Ingestion"}
         </button>
 
-        {!confirmingDelete ? (
+        {!canDeleteDoc ? (
+          <span className="text-[11px] text-slate-400">Delete restricted to uploader or Admin</span>
+        ) : !confirmingDelete ? (
           <button
             type="button"
             onClick={() => setConfirmingDelete(true)}

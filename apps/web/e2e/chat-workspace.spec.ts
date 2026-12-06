@@ -21,6 +21,7 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
+    await page.getByRole("button", { name: /Acme Admin/i }).click();
 
     // Upload and index a temporary document with distinct numeric facts
     await expect(page.getByRole("heading", { name: "Source Library" })).toBeVisible();
@@ -120,6 +121,7 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
   test("displays recoverable error alert cleanly when chat streaming fails", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
+    await page.getByRole("button", { name: /Acme Admin/i }).click();
     await page.getByRole("button", { name: "Ask AI" }).click();
 
     const sessionsSidebar = page.locator('aside[aria-label="Chat sessions"]');
