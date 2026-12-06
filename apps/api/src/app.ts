@@ -14,6 +14,7 @@ import { createChatRouter } from "./modules/chat/chat.routes.js";
 import type { ChatService } from "./modules/chat/chat.service.js";
 import type { DocumentService } from "./modules/documents/document.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
+import { createEvaluationRouter } from "./modules/evaluation/evaluation.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import type { IngestionService } from "./modules/ingestion/ingestion.service.js";
 import { createIngestionRouter } from "./modules/ingestion/ingestion.routes.js";
@@ -72,6 +73,11 @@ export interface AppDependencies {
   };
   rag?: {
     ragService: RagService;
+    resolveAuthContext: RequestContextResolver;
+  };
+  evaluation?: {
+    retrievalService: RetrievalService;
+    ragService?: RagService;
     resolveAuthContext: RequestContextResolver;
   };
   chat?: {
@@ -172,6 +178,10 @@ export function createApp(deps: AppDependencies): Express {
 
   if (deps.rag) {
     app.use("/api/rag", createRagRouter(deps.rag));
+  }
+
+  if (deps.evaluation) {
+    app.use("/api/evaluation", createEvaluationRouter(deps.evaluation));
   }
 
   if (deps.chat) {

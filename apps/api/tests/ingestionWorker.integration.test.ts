@@ -39,8 +39,8 @@ describe("Background Ingestion Worker API integration (PostgreSQL)", () => {
   let pool: Pool;
   let prisma: PrismaClient;
   let app: Express;
-  let orgId: string;
-  let userId: string;
+  let orgId: string | undefined;
+  let userId: string | undefined;
   let worker: IngestionWorker;
   let failBatchCallsLeft = 0;
 
@@ -140,14 +140,20 @@ describe("Background Ingestion Worker API integration (PostgreSQL)", () => {
 
   afterAll(async () => {
     await worker.stop();
-    await prisma.organization.deleteMany({ where: { id: orgId } });
-    await prisma.user.deleteMany({ where: { id: userId } });
+    if (orgId) {
+      await prisma.organization.deleteMany({ where: { id: orgId } });
+    }
+    if (userId) {
+      await prisma.user.deleteMany({ where: { id: userId } });
+    }
     await prisma.$disconnect();
     await pool.end();
     await rm(tempUploadDir, { recursive: true, force: true });
   });
 
   it("queues async ingestion (202), auto-retries transient batch failure, recovers stale jobs, and reports telemetry", async () => {
+    const targetOrgId = orgId!;
+    const targetUserId = userId!;
     const content = [
       "Background worker paragraph 1 covers bounded concurrency limits.",
       "Background worker paragraph 2 explains automatic transient retry backoff.",
@@ -156,8 +162,8 @@ describe("Background Ingestion Worker API integration (PostgreSQL)", () => {
 
     const uploadRes = await request(app)
       .post("/api/documents/upload")
-      .set("x-user-id", userId)
-      .set("x-organization-id", orgId)
+      .set("x-user-id", targetUserId)
+      .set("x-organization-id", targetOrgId)
       .field("title", `Async Recovery Doc ${runId}`)
       .attach("file", Buffer.from(content, "utf8"), {
         filename: `async-${runId}.txt`,
@@ -171,8 +177,8 @@ describe("Background Ingestion Worker API integration (PostgreSQL)", () => {
 
     const enqueueRes = await request(app)
       .post(`/api/documents/${documentId}/ingest`)
-      .set("x-user-id", userId)
-      .set("x-organization-id", orgId)
+      .set("x-user-id", targetUserId)
+      .set("x-organization-id", targetOrgId)
       .send({ async: true });
 
     expect(enqueueRes.status).toBe(202);
@@ -190,8 +196,8 @@ describe("Background Ingestion Worker API integration (PostgreSQL)", () => {
     while (Date.now() < deadline) {
       const statusRes = await request(app)
         .get(`/api/documents/${documentId}/status`)
-        .set("x-user-id", userId)
-        .set("x-organization-id", orgId);
+        .set("x-user-id", targetUserId)
+        .set("x-organization-id", targetOrgId);
       expect(statusRes.status).toBe(200);
       statusBody = statusRes.body.data as typeof statusBody;
       if (statusBody.status === "READY") {
@@ -206,8 +212,8 @@ describe("Background Ingestion Worker API integration (PostgreSQL)", () => {
 
     const telemetryRes = await request(app)
       .get("/api/ingestion/telemetry")
-      .set("x-user-id", userId)
-      .set("x-organization-id", orgId);
+      .set("x-user-id", targetUserId)
+      .set("x-organization-id", targetOrgId);
     expect(telemetryRes.status).toBe(200);
     expect(telemetryRes.body.data.worker).toMatchObject({
       running: true,
