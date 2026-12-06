@@ -194,6 +194,11 @@ const app = createApp({
     ragService,
     resolveAuthContext,
   },
+  evaluation: {
+    retrievalService,
+    ragService,
+    resolveAuthContext,
+  },
   chat: {
     chatService,
     resolveAuthContext,

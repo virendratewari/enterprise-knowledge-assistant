@@ -168,6 +168,7 @@ export interface RetrievalSearchRequestDto {
   topK?: number;
   minSimilarity?: number;
   documentIds?: string[];
+  rerank?: boolean;
 }
 
 export interface RetrievedChunkDto {
@@ -439,4 +440,69 @@ export interface AuditLogEntryDto {
 
 export interface AuditLogListResponseData {
   logs: AuditLogEntryDto[];
+}
+
+export interface RagEvalDatasetCaseDto {
+  id: string;
+  query: string;
+  expectedDocumentIds: string[];
+  expectedKeywords?: string[];
+  expectInsufficientEvidence?: boolean;
+}
+
+export interface RagEvalCaseMetricsDto {
+  caseId: string;
+  query: string;
+  mode: RetrievalMode;
+  reranked: boolean;
+  retrievedDocumentIds: string[];
+  recallAtK: number;
+  precisionAtK: number;
+  reciprocalRank: number;
+  retrievalMs: number;
+  generationMs?: number;
+  totalMs?: number;
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  insufficientEvidence?: boolean;
+  keywordMatchRatio?: number;
+}
+
+export interface RagEvalLatencySummaryDto {
+  avgRetrievalMs: number;
+  p95RetrievalMs: number;
+  avgGenerationMs: number;
+  p95GenerationMs: number;
+  avgTotalMs: number;
+  p95TotalMs: number;
+}
+
+export interface RagEvalTokenSummaryDto {
+  totalPromptTokens: number;
+  totalCompletionTokens: number;
+  totalTokens: number;
+  avgTokensPerQuery: number;
+}
+
+export interface RagEvalReportDto {
+  k: number;
+  mode: RetrievalMode;
+  rerank: boolean;
+  includeGeneration: boolean;
+  caseCount: number;
+  recallAtK: number;
+  precisionAtK: number;
+  mrr: number;
+  latency: RagEvalLatencySummaryDto;
+  tokens: RagEvalTokenSummaryDto;
+  cases: RagEvalCaseMetricsDto[];
+}
+
+export interface RunRagEvaluationRequestDto {
+  mode?: RetrievalMode;
+  topK?: number;
+  rerank?: boolean;
+  includeGeneration?: boolean;
+  cases: RagEvalDatasetCaseDto[];
 }

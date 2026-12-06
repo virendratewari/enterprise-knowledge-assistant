@@ -9,6 +9,7 @@ import type { EmbeddingProvider } from "../embeddings/embedding.service.js";
 import { normalizeExtractedText } from "../ingestion/textNormalizer.js";
 import type { ChunkVectorRepository } from "./chunkVector.repository.js";
 import { fuseRetrievalResults } from "./hybridRanking.js";
+import { rerankRetrievedChunks } from "./reranker.js";
 
 export interface RetrievalServiceConfig {
   defaultMode: RetrievalMode;
@@ -19,6 +20,7 @@ export interface RetrievalServiceConfig {
   hybridKeywordWeight: number;
   rrfK: number;
   hnswEfSearch?: number | undefined;
+  defaultRerank?: boolean | undefined;
 }
 
 export interface RetrievalServiceDeps {
@@ -44,6 +46,8 @@ export function createRetrievalService(deps: RetrievalServiceDeps) {
       const requestedTopK = input.topK ?? config.defaultTopK;
       const topK = Math.max(1, Math.min(config.maxTopK, Math.floor(requestedTopK)));
       const minSimilarity = input.minSimilarity ?? config.defaultMinSimilarity;
+      const shouldRerank = input.rerank ?? config.defaultRerank ?? false;
+      const fetchTopK = shouldRerank ? Math.min(100, Math.max(topK * 3, topK)) : topK;
 
       const start = performance.now();
 
@@ -52,9 +56,25 @@ export function createRetrievalService(deps: RetrievalServiceDeps) {
           organizationId: auth.organizationId,
           userId: auth.userId,
           queryText: normalizedQuery,
-          topK,
+          topK: fetchTopK,
           documentIds: input.documentIds,
         });
+        const rawResults = keywordRows.map((row) => ({
+          chunkId: row.chunkId,
+          documentId: row.documentId,
+          documentTitle: row.documentTitle,
+          documentOriginalName: row.documentOriginalName,
+          chunkIndex: row.chunkIndex,
+          content: row.content,
+          tokenCount: row.tokenCount,
+          similarity: 0,
+          keywordScore: row.keywordScore,
+          matchedBy: ["keyword"] as Array<"vector" | "keyword">,
+          metadata: row.metadata,
+        }));
+        const results = shouldRerank
+          ? rerankRetrievedChunks(normalizedQuery, rawResults, topK)
+          : rawResults;
         const latencyMs = Math.round(performance.now() - start);
         return {
           query: normalizedQuery,
@@ -62,19 +82,7 @@ export function createRetrievalService(deps: RetrievalServiceDeps) {
           topK,
           minSimilarity,
           latencyMs,
-          results: keywordRows.map((row) => ({
-            chunkId: row.chunkId,
-            documentId: row.documentId,
-            documentTitle: row.documentTitle,
-            documentOriginalName: row.documentOriginalName,
-            chunkIndex: row.chunkIndex,
-            content: row.content,
-            tokenCount: row.tokenCount,
-            similarity: 0,
-            keywordScore: row.keywordScore,
-            matchedBy: ["keyword"],
-            metadata: row.metadata,
-          })),
+          results,
         };
       }
 
@@ -84,11 +92,26 @@ export function createRetrievalService(deps: RetrievalServiceDeps) {
           organizationId: auth.organizationId,
           userId: auth.userId,
           queryEmbedding,
-          topK,
+          topK: fetchTopK,
           minSimilarity,
           documentIds: input.documentIds,
           hnswEfSearch: config.hnswEfSearch,
         });
+        const rawResults = rows.map((row) => ({
+          chunkId: row.chunkId,
+          documentId: row.documentId,
+          documentTitle: row.documentTitle,
+          documentOriginalName: row.documentOriginalName,
+          chunkIndex: row.chunkIndex,
+          content: row.content,
+          tokenCount: row.tokenCount,
+          similarity: row.similarity,
+          matchedBy: ["vector"] as Array<"vector" | "keyword">,
+          metadata: row.metadata,
+        }));
+        const results = shouldRerank
+          ? rerankRetrievedChunks(normalizedQuery, rawResults, topK)
+          : rawResults;
         const latencyMs = Math.round(performance.now() - start);
         return {
           query: normalizedQuery,
@@ -96,18 +119,7 @@ export function createRetrievalService(deps: RetrievalServiceDeps) {
           topK,
           minSimilarity,
           latencyMs,
-          results: rows.map((row) => ({
-            chunkId: row.chunkId,
-            documentId: row.documentId,
-            documentTitle: row.documentTitle,
-            documentOriginalName: row.documentOriginalName,
-            chunkIndex: row.chunkIndex,
-            content: row.content,
-            tokenCount: row.tokenCount,
-            similarity: row.similarity,
-            matchedBy: ["vector"],
-            metadata: row.metadata,
-          })),
+          results,
         };
       }
 
@@ -137,11 +149,15 @@ export function createRetrievalService(deps: RetrievalServiceDeps) {
       const fused = fuseRetrievalResults({
         vectorResults,
         keywordResults,
-        topK,
+        topK: fetchTopK,
         vectorWeight: config.hybridVectorWeight,
         keywordWeight: config.hybridKeywordWeight,
         rrfK: config.rrfK,
       });
+
+      const results = shouldRerank
+        ? rerankRetrievedChunks(normalizedQuery, fused, topK)
+        : fused.slice(0, topK);
 
       const latencyMs = Math.round(performance.now() - start);
       return {
@@ -150,7 +166,7 @@ export function createRetrievalService(deps: RetrievalServiceDeps) {
         topK,
         minSimilarity,
         latencyMs,
-        results: fused,
+        results,
       };
     },
   };

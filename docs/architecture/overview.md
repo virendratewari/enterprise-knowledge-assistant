@@ -28,5 +28,5 @@ enterprise-knowledge-assistant/
 - [x] **Phase 6:** RAG orchestration (context assembly, grounded Qwen 2.5 Coder 14B prompting, citations, insufficient-evidence handling, chat session persistence & SSE streaming)
 - [x] **Phase 7:** React frontend (auth/register screens, JWT auto-refresh & protected routes, organization switcher, access/audit governance UI, document library & sharing controls, Ask AI workspace with session history & SSE streaming)
 - [x] **Phase 8:** Enterprise security (JWT auth/refresh, scrypt password hashing, org membership RBAC, `document_permissions` API, API/auth rate limiting, security headers & tenant audit logs)
-- [ ] **Phase 9:** Performance & evaluation (background ingestion worker/queue, bounded concurrency, backpressure, retry/recovery, and telemetry complete via SCRUM-28; RAG eval dataset pending)
+- [x] **Phase 9:** Performance & evaluation (background ingestion worker/queue, bounded concurrency, backpressure, retry/recovery, telemetry, optional lexical reranking, and RAG evaluation harness measuring Recall@K, Precision@K, MRR, latency & tokens)
 - [ ] **Phase 10:** Production readiness & deployment

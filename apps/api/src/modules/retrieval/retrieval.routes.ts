@@ -12,6 +12,7 @@ const searchBodySchema = z.object({
   topK: z.number().int().min(1).max(100).optional(),
   minSimilarity: z.number().min(-1).max(1).optional(),
   documentIds: z.array(z.string().uuid()).max(50).optional(),
+  rerank: z.boolean().optional(),
 });
 
 export interface RetrievalRouterDeps {
@@ -40,6 +41,7 @@ export function createRetrievalRouter(deps: RetrievalRouterDeps): Router {
           ? { minSimilarity: parsed.data.minSimilarity }
           : {}),
         ...(parsed.data.documentIds !== undefined ? { documentIds: parsed.data.documentIds } : {}),
+        ...(parsed.data.rerank !== undefined ? { rerank: parsed.data.rerank } : {}),
       };
 
       const result = await deps.retrievalService.search(auth, payload);

@@ -29,7 +29,7 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 
 ## Retrieval (`SCRUM-19`, `SCRUM-20`)
 
-- **`POST /api/retrieval/search`** — Requires `x-user-id` and `x-organization-id` headers. Supports `"semantic" | "keyword" | "hybrid"` retrieval modes (default `RETRIEVAL_DEFAULT_MODE=hybrid`) across `READY` documents authorized for the user (`is_restricted = false`, uploader, or matching `document_permissions` user/role grant). `semantic` uses parameterized `pgvector` HNSW cosine-similarity search with configurable `hnsw.ef_search`; `keyword` uses PostgreSQL GIN-indexed `to_tsvector('english', content)` + `websearch_to_tsquery` + `ts_rank_cd`; `hybrid` combines both via weighted Reciprocal Rank Fusion (RRF). Accepts `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[] }` and returns chunks with `similarity`, optional `keywordScore` / `hybridScore`, and `matchedBy`.
+- **`POST /api/retrieval/search`** — Requires `x-user-id` and `x-organization-id` headers (or Bearer JWT). Supports `"semantic" | "keyword" | "hybrid"` retrieval modes (default `RETRIEVAL_DEFAULT_MODE=hybrid`) across `READY` documents authorized for the user (`is_restricted = false`, uploader, or matching `document_permissions` user/role grant). `semantic` uses parameterized `pgvector` HNSW cosine-similarity search with configurable `hnsw.ef_search`; `keyword` uses PostgreSQL GIN-indexed `to_tsvector('english', content)` + `websearch_to_tsquery` + `ts_rank_cd`; `hybrid` combines both via weighted Reciprocal Rank Fusion (RRF), with optional lexical token/bigram reranking (`"rerank": true`). Accepts `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[], "rerank"?: boolean }` and returns chunks with `similarity`, optional `keywordScore` / `hybridScore`, and `matchedBy`.
 
 ## RAG Question Answering (`SCRUM-21`)
 
@@ -66,3 +66,7 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 ## Development Workspace Context
 
 - **`GET /api/workspace/context`** _(non-production only)_ — Lists seeded/active organizations and member profiles (excluding credentials) so the frontend workspace switcher can attach valid `x-user-id` / `x-organization-id` headers when `AUTH_ALLOW_DEV_HEADER_BYPASS=true`.
+
+## RAG Evaluation Harness (`SCRUM-29`)
+
+- **`POST /api/evaluation/run`** — Runs an automated retrieval and optional RAG generation benchmark (`{ "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "rerank"?: boolean, "includeGeneration"?: boolean, "cases": RagEvalDatasetCaseDto[] }`) against the authenticated tenant knowledge base and returns `RagEvalReportDto` (`recallAtK`, `precisionAtK`, `mrr`, `avg/p95` retrieval vs generation latency, token usage, and per-case scores).
