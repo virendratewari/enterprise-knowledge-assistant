@@ -102,6 +102,46 @@ export interface IngestDocumentResponseData {
   errorMessage: string | null;
 }
 
+export interface EnqueueIngestDocumentRequestDto {
+  force?: boolean;
+  async?: boolean;
+}
+
+export interface QueuedIngestionResponseData {
+  documentId: string;
+  jobId: string;
+  status: DocumentStatusType;
+  queued: true;
+  queuePosition: number;
+}
+
+export interface IngestionQueueTelemetryDto {
+  running: boolean;
+  activeWorkers: number;
+  maxConcurrency: number;
+  queuedCount: number;
+  maxQueueSize: number;
+  enqueuedTotal: number;
+  completedTotal: number;
+  retriedTotal: number;
+  failedTotal: number;
+  rejectedBackpressureTotal: number;
+  recoveredOnStartup: number;
+  averageDurationMs: number;
+}
+
+export interface OrganizationIngestionStatsDto {
+  queuedJobs: number;
+  processingJobs: number;
+  completedJobs: number;
+  failedJobs: number;
+}
+
+export interface IngestionTelemetryResponseData {
+  worker: IngestionQueueTelemetryDto;
+  organization: OrganizationIngestionStatsDto;
+}
+
 export interface WorkspaceMemberProfile {
   userId: string;
   name: string;

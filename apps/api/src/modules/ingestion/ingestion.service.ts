@@ -26,6 +26,8 @@ export interface IngestionServiceDeps {
 
 export interface IngestDocumentOptions {
   force?: boolean | undefined;
+  existingJobId?: string | undefined;
+  shouldRequeueError?: ((error: unknown) => boolean) | undefined;
 }
 
 export function createIngestionService(deps: IngestionServiceDeps) {
@@ -48,7 +50,7 @@ export function createIngestionService(deps: IngestionServiceDeps) {
       }
 
       const latestJob = await documentRepo.getLatestIngestionJob(doc.id, auth.organizationId);
-      if (latestJob?.status === "PROCESSING") {
+      if (!options?.existingJobId && latestJob?.status === "PROCESSING") {
         throw new ConflictError("Document ingestion is already in progress");
       }
 
@@ -67,9 +69,20 @@ export function createIngestionService(deps: IngestionServiceDeps) {
         existingUnembedded === 0 &&
         !options?.force
       ) {
+        if (
+          options?.existingJobId &&
+          latestJob?.id === options.existingJobId &&
+          latestJob.status === "QUEUED"
+        ) {
+          await documentRepo.markIngestionCompleted(
+            doc.id,
+            auth.organizationId,
+            options.existingJobId,
+          );
+        }
         return {
           documentId: doc.id,
-          jobId: latestJob?.id ?? "",
+          jobId: options?.existingJobId ?? latestJob?.id ?? "",
           status: "READY",
           chunkCount: existingChunkCount,
           embeddedChunkCount: existingChunkCount,
@@ -79,9 +92,12 @@ export function createIngestionService(deps: IngestionServiceDeps) {
       }
 
       const job =
-        latestJob?.status === "QUEUED"
+        (options?.existingJobId && latestJob?.id === options.existingJobId
           ? latestJob
-          : await documentRepo.createIngestionJob(doc.id, auth.organizationId);
+          : undefined) ??
+        (latestJob?.status === "QUEUED"
+          ? latestJob
+          : await documentRepo.createIngestionJob(doc.id, auth.organizationId));
 
       await documentRepo.markIngestionProcessing(doc.id, auth.organizationId, job.id);
 
@@ -167,7 +183,11 @@ export function createIngestionService(deps: IngestionServiceDeps) {
         };
       } catch (error) {
         const message = error instanceof Error ? error.message : "Document ingestion failed";
-        await documentRepo.markIngestionFailed(doc.id, auth.organizationId, job.id, message);
+        if (options?.shouldRequeueError?.(error)) {
+          await documentRepo.markJobQueued(doc.id, auth.organizationId, job.id, message);
+        } else {
+          await documentRepo.markIngestionFailed(doc.id, auth.organizationId, job.id, message);
+        }
         throw error;
       }
     },

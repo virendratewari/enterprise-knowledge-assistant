@@ -16,6 +16,7 @@ import { createDocumentRepository } from "./modules/documents/document.repositor
 import { createDocumentService } from "./modules/documents/document.service.js";
 import { createOllamaEmbeddingProvider } from "./modules/embeddings/embedding.service.js";
 import { createIngestionService } from "./modules/ingestion/ingestion.service.js";
+import { createIngestionWorker } from "./modules/ingestion/ingestionWorker.js";
 import { createDocumentTextExtractor } from "./modules/ingestion/textExtractor.js";
 import { createOrganizationRepository } from "./modules/organizations/organization.repository.js";
 import { createOrganizationService } from "./modules/organizations/organization.service.js";
@@ -88,6 +89,17 @@ const ingestionService = createIngestionService({
     chunkSize: env.INGESTION_CHUNK_SIZE_CHARS,
     chunkOverlap: env.INGESTION_CHUNK_OVERLAP_CHARS,
     embedBatchSize: env.OLLAMA_EMBED_BATCH_SIZE,
+  },
+});
+const ingestionWorker = createIngestionWorker({
+  ingestionService,
+  documentRepo,
+  config: {
+    maxConcurrency: env.INGESTION_WORKER_CONCURRENCY,
+    maxQueueSize: env.INGESTION_QUEUE_MAX_SIZE,
+    maxAttempts: env.INGESTION_JOB_MAX_ATTEMPTS,
+    retryDelayMs: env.INGESTION_JOB_RETRY_DELAY_MS,
+    staleJobTimeoutMs: env.INGESTION_STALE_JOB_TIMEOUT_MS,
   },
 });
 const retrievalService = createRetrievalService({
@@ -165,8 +177,14 @@ const app = createApp({
   documents: {
     documentService,
     ingestionService,
+    ingestionWorker,
     resolveAuthContext,
     maxUploadBytes,
+  },
+  ingestion: {
+    ingestionWorker,
+    documentRepo,
+    resolveAuthContext,
   },
   retrieval: {
     retrievalService,
@@ -183,6 +201,7 @@ const app = createApp({
 });
 
 const server = app.listen(env.PORT, () => {
+  void ingestionWorker.start();
   console.log(
     JSON.stringify({
       level: "info",
@@ -205,6 +224,7 @@ async function shutdown(signal: string): Promise<void> {
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
   });
+  await ingestionWorker.stop();
   await prisma.$disconnect();
   await pool.end();
   process.exit(0);

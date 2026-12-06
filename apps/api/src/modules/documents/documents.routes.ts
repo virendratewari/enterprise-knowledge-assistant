@@ -8,6 +8,7 @@ import { ValidationError } from "../../shared/errors.js";
 import { sendSuccess } from "../../shared/http.js";
 import type { DocumentService } from "./document.service.js";
 import type { IngestionService } from "../ingestion/ingestion.service.js";
+import type { IngestionWorker } from "../ingestion/ingestionWorker.js";
 
 const documentIdParamsSchema = z.object({
   id: z.string().uuid("Document ID must be a valid UUID"),
@@ -16,6 +17,7 @@ const documentIdParamsSchema = z.object({
 const ingestBodySchema = z
   .object({
     force: z.boolean().optional(),
+    async: z.boolean().optional(),
   })
   .optional();
 
@@ -45,6 +47,7 @@ const grantPermissionBodySchema = z
 export interface DocumentsRouterDeps {
   documentService: DocumentService;
   ingestionService?: IngestionService;
+  ingestionWorker?: Pick<IngestionWorker, "enqueue" | "runAndWait">;
   resolveAuthContext: RequestContextResolver;
   maxUploadBytes: number;
 }
@@ -133,8 +136,9 @@ export function createDocumentsRouter(deps: DocumentsRouterDeps): Router {
     }
   });
 
-  if (deps.ingestionService) {
+  if (deps.ingestionService || deps.ingestionWorker) {
     const ingestionService = deps.ingestionService;
+    const ingestionWorker = deps.ingestionWorker;
     router.post("/:id/ingest", requireContentWritePermission, async (req, res, next) => {
       try {
         const auth = getAuthContext(res);
@@ -146,9 +150,22 @@ export function createDocumentsRouter(deps: DocumentsRouterDeps): Router {
           );
         }
 
-        const result = await ingestionService.ingestDocument(auth, documentId, {
-          force: parsedBody.data?.force,
-        });
+        if (parsedBody.data?.async && ingestionWorker) {
+          const queued = await ingestionWorker.enqueue(auth, documentId, {
+            force: parsedBody.data.force,
+          });
+          sendSuccess(res, 202, queued);
+          return;
+        }
+
+        const result = ingestionWorker
+          ? await ingestionWorker.runAndWait(auth, documentId, {
+              force: parsedBody.data?.force,
+              retryTransient: false,
+            })
+          : await ingestionService!.ingestDocument(auth, documentId, {
+              force: parsedBody.data?.force,
+            });
         sendSuccess(res, 200, result);
       } catch (error) {
         next(error);

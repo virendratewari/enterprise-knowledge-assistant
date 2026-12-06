@@ -23,7 +23,8 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 - **`GET /api/documents`** — Lists documents in the organization accessible to the user.
 - **`GET /api/documents/:id`** — Returns document metadata (`404` if missing or restricted without access).
 - **`GET /api/documents/:id/status`** — Returns document status and latest `IngestionJob` details.
-- **`POST /api/documents/:id/ingest`** — Extracts, normalizes, chunks, and embeds (`nomic-embed-text`, 768-dim) the stored document into `document_chunks` in controlled batches with partial-failure resumption and idempotent `ingestion_jobs` tracking (optional JSON body `{ "force": true }` to re-ingest a `READY` document).
+- **`POST /api/documents/:id/ingest`** — Extracts, normalizes, chunks, and embeds (`nomic-embed-text`, 768-dim) the stored document into `document_chunks` in controlled batches through the bounded-concurrency background worker (`{ "force"?: boolean, "async"?: boolean }`). With `"async": true`, returns `202 Accepted` (`{ documentId, jobId, status, queued: true, queuePosition }`) while the worker processes and retries transient failures in the background; otherwise awaits completion (`200 OK`). Returns `429 RATE_LIMIT_EXCEEDED` backpressure when the queue reaches `INGESTION_QUEUE_MAX_SIZE`.
+- **`GET /api/ingestion/telemetry`** _(SCRUM-28)_ — Returns live ingestion worker metrics (`activeWorkers`, `maxConcurrency`, `queuedCount`, `maxQueueSize`, `enqueuedTotal`, `completedTotal`, `retriedTotal`, `failedTotal`, `rejectedBackpressureTotal`, `recoveredOnStartup`, `averageDurationMs`) and per-organization `ingestion_jobs` status counts (`queuedJobs`, `processingJobs`, `completedJobs`, `failedJobs`).
 - **`DELETE /api/documents/:id`** — Deletes the document, cascades DB chunks/jobs/permissions, and removes the stored file.
 
 ## Retrieval (`SCRUM-19`, `SCRUM-20`)
