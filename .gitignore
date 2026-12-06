@@ -16,6 +16,7 @@ enterprise_knowledge_assistant_implementation_plan.md
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Prisma generated files
 apps/api/src/generated/
@@ -24,8 +25,9 @@ apps/api/src/generated/
 *.log
 logs/
 
-# Uploads and temporary files
+# Uploads, backups and temporary files
 uploads/
+backups/
 tmp/
 temp/
 

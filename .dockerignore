@@ -1,0 +1,20 @@
+node_modules/
+npm-debug.log*
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+dist/
+build/
+coverage/
+uploads/
+backups/
+test-results/
+playwright-report/
+blob-report/
+*.http
+*.log
+*.tsbuildinfo
+AI Internal Knowledge Search by Mohammed TAYOR on Dribbble.jpg
+enterprise_knowledge_assistant_implementation_plan.md

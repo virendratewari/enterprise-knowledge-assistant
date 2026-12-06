@@ -10,10 +10,12 @@
     "typecheck": "tsc --noEmit",
     "start": "node dist/server.js",
     "test": "vitest run",
+    "test:ci": "vitest run --exclude tests/ollama.integration.test.ts --exclude tests/retrieval.integration.test.ts --exclude tests/retrieval.hybrid.integration.test.ts --exclude tests/rag.integration.test.ts --exclude tests/chat.integration.test.ts --exclude tests/ragEvaluation.integration.test.ts",
     "lint": "oxlint src tests",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "demo:seed": "tsx prisma/demoSeed.ts"
   },
   "dependencies": {
     "@eka/shared": "*",
