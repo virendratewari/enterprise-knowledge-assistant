@@ -38,9 +38,11 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
       timeout: 30_000,
     });
 
-    // Switch to Ask AI Workspace
+    // Switch to Ask AI Workspace and wait for initial session list to settle
     await page.getByRole("button", { name: "Ask AI" }).click();
     await expect(page.getByRole("heading", { name: "Ask AI Workspace" })).toBeVisible();
+    const sessionsSidebar = page.locator('aside[aria-label="Chat sessions"]');
+    await expect(sessionsSidebar.getByText("Loading conversations...")).toBeHidden();
 
     // Verify dark obsidian theme and zero horizontal overflow on desktop & mobile
     const bgColor = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -50,7 +52,12 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
     );
     expect(desktopOverflow).toBe(false);
 
-    // Ask question -> live SSE stream against Ollama + PostgreSQL persistence
+    // Create an isolated session so existing workspace chats remain untouched
+    const initialCount = await sessionsSidebar.locator("ul li").count();
+    await page.getByRole("button", { name: "New Chat" }).click();
+    await expect(sessionsSidebar.locator("ul li")).toHaveCount(initialCount + 1);
+
+    // Ask question -> wait for full SSE stream completion ("done" persists to PostgreSQL)
     await page
       .locator("#chat-query-input")
       .fill("What is the annual home office stipend and conference learning budget?");
@@ -59,6 +66,7 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
     const thread = page.locator('section[aria-label="Conversation thread"]');
     await expect(thread).toContainText(/1,?250/, { timeout: 60_000 });
     await expect(thread).toContainText(/2,?400/);
+    await expect(thread.getByText("Streaming...")).toBeHidden({ timeout: 30_000 });
 
     // Inspect clicked citation card in right-hand Sources panel
     const sourcesPanel = page.locator('aside[aria-label="Source citations"]');
@@ -78,7 +86,8 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
     // Reload browser and confirm chat session & message history persisted
     await page.reload();
     await page.getByRole("button", { name: "Ask AI" }).click();
-    await expect(page.locator('aside[aria-label="Chat sessions"] ul li').first()).toBeVisible();
+    await expect(sessionsSidebar.getByText("Loading conversations...")).toBeHidden();
+    await expect(sessionsSidebar.locator("ul li").first()).toBeVisible();
     await expect(thread).toContainText(/1,?250/);
 
     // Verify mobile responsiveness with zero horizontal overflow
@@ -89,13 +98,10 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
     );
     expect(mobileOverflow).toBe(false);
 
-    // Clean up: delete created chat session & test document
+    // Clean up: delete only our newly created test session & test document
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page
-      .locator('aside[aria-label="Chat sessions"] button[aria-label^="Delete session"]')
-      .first()
-      .click();
-    await expect(thread).toContainText("Ready for grounded Q&A");
+    await sessionsSidebar.locator('button[aria-label^="Delete session"]').first().click();
+    await expect(sessionsSidebar.locator("ul li")).toHaveCount(initialCount);
 
     await page.getByRole("button", { name: "Source Library" }).click();
     await page
@@ -116,9 +122,12 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Ask AI" }).click();
 
-    await page.getByRole("button", { name: "New Chat" }).click();
     const sessionsSidebar = page.locator('aside[aria-label="Chat sessions"]');
-    await expect(sessionsSidebar.locator("ul li")).toHaveCount(1);
+    await expect(sessionsSidebar.getByText("Loading conversations...")).toBeHidden();
+    const initialCount = await sessionsSidebar.locator("ul li").count();
+
+    await page.getByRole("button", { name: "New Chat" }).click();
+    await expect(sessionsSidebar.locator("ul li")).toHaveCount(initialCount + 1);
 
     await page.route("**/api/chat/*/messages", async (route) => {
       if (route.request().method() === "POST") {
@@ -146,5 +155,6 @@ test.describe("Ask AI Chat Workspace & SSE Streaming E2E", () => {
 
     // Cleanup session
     await sessionsSidebar.locator('button[aria-label^="Delete session"]').first().click();
+    await expect(sessionsSidebar.locator("ul li")).toHaveCount(initialCount);
   });
 });

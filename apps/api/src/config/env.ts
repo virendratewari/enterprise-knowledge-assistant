@@ -35,6 +35,20 @@ const envSchema = z
     RAG_MAX_HISTORY_TURNS: z.coerce.number().int().min(0).max(20).default(6),
     RAG_MIN_EVIDENCE_SCORE: z.coerce.number().min(-1).max(1).default(0.15),
     RAG_TEMPERATURE: z.coerce.number().min(0).max(1).default(0.1),
+    JWT_SECRET: z
+      .string()
+      .min(32, "JWT_SECRET must be at least 32 characters")
+      .default("dev_only_change_me_jwt_secret_minimum_32_chars"),
+    JWT_REFRESH_SECRET: z
+      .string()
+      .min(32, "JWT_REFRESH_SECRET must be at least 32 characters")
+      .default("dev_only_change_me_jwt_refresh_secret_32_chars"),
+    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(900),
+    JWT_REFRESH_TTL_SECONDS: z.coerce.number().int().min(300).max(2592000).default(604800),
+    AUTH_ALLOW_DEV_HEADER_BYPASS: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((value) => (value === undefined ? undefined : value === "true")),
   })
   .refine((data) => data.INGESTION_CHUNK_OVERLAP_CHARS < data.INGESTION_CHUNK_SIZE_CHARS, {
     message: "INGESTION_CHUNK_OVERLAP_CHARS must be strictly less than INGESTION_CHUNK_SIZE_CHARS",
@@ -43,6 +57,21 @@ const envSchema = z
   .refine((data) => data.RETRIEVAL_DEFAULT_TOP_K <= data.RETRIEVAL_MAX_TOP_K, {
     message: "RETRIEVAL_DEFAULT_TOP_K must be less than or equal to RETRIEVAL_MAX_TOP_K",
     path: ["RETRIEVAL_DEFAULT_TOP_K"],
+  })
+  .refine(
+    (data) =>
+      data.NODE_ENV !== "production" ||
+      (!data.JWT_SECRET.startsWith("dev_only_") &&
+        !data.JWT_REFRESH_SECRET.startsWith("dev_only_") &&
+        data.JWT_SECRET !== data.JWT_REFRESH_SECRET),
+    {
+      message: "Production requires distinct non-default JWT_SECRET and JWT_REFRESH_SECRET values",
+      path: ["JWT_SECRET"],
+    },
+  )
+  .refine((data) => data.NODE_ENV !== "production" || data.AUTH_ALLOW_DEV_HEADER_BYPASS !== true, {
+    message: "AUTH_ALLOW_DEV_HEADER_BYPASS cannot be enabled in production",
+    path: ["AUTH_ALLOW_DEV_HEADER_BYPASS"],
   });
 
 export type AppEnv = z.infer<typeof envSchema>;

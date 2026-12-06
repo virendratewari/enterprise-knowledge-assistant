@@ -197,6 +197,60 @@ export interface RagQueryResponseData {
   };
 }
 
+export interface AuthenticatedUserDto {
+  id: string;
+  email: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserOrganizationMembershipDto {
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  roles: string[];
+}
+
+export interface RegisterRequestDto {
+  email: string;
+  password: string;
+  name: string;
+  organizationName?: string;
+}
+
+export interface LoginRequestDto {
+  email: string;
+  password: string;
+  organizationId?: string;
+}
+
+export interface RefreshTokenRequestDto {
+  refreshToken: string;
+}
+
+export interface AuthTokensDto {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: "Bearer";
+  expiresInSeconds: number;
+}
+
+export interface AuthSessionResponseData {
+  user: AuthenticatedUserDto;
+  activeOrganizationId: string;
+  memberships: UserOrganizationMembershipDto[];
+  tokens: AuthTokensDto;
+}
+
+export interface CurrentUserProfileResponseData {
+  user: AuthenticatedUserDto;
+  activeOrganizationId: string;
+  roles: string[];
+  memberships: UserOrganizationMembershipDto[];
+}
+
 export type ChatMessageRoleType = "USER" | "ASSISTANT" | "SYSTEM";
 
 export interface ChatSessionSummaryDto {
@@ -264,4 +318,58 @@ export interface SendChatMessageResponseData {
     generationMs: number;
     totalMs: number;
   };
+}
+
+export interface AuthenticatedUserDto {
+  id: string;
+  email: string;
+  name: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserOrganizationMembershipDto {
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  roles: string[];
+}
+
+export interface RegisterRequestDto {
+  email: string;
+  password: string;
+  name: string;
+  organizationName?: string;
+}
+
+export interface LoginRequestDto {
+  email: string;
+  password: string;
+  organizationId?: string;
+}
+
+export interface RefreshTokenRequestDto {
+  refreshToken: string;
+}
+
+export interface AuthTokensDto {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: "Bearer";
+  expiresInSeconds: number;
+}
+
+export interface AuthSessionResponseData {
+  user: AuthenticatedUserDto;
+  activeOrganizationId: string;
+  memberships: UserOrganizationMembershipDto[];
+  tokens: AuthTokensDto;
+}
+
+export interface CurrentUserProfileResponseData {
+  user: AuthenticatedUserDto;
+  activeOrganizationId: string;
+  roles: string[];
+  memberships: UserOrganizationMembershipDto[];
 }
