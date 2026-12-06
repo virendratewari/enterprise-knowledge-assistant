@@ -30,7 +30,7 @@ export default defineConfig({
     command: "npm run dev",
     cwd: repoRoot,
     url: "http://localhost:5173",
-    reuseExistingServer: false,
+    reuseExistingServer: !process.env["CI"],
     timeout: 30_000,
   },
 });

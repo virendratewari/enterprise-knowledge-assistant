@@ -31,7 +31,7 @@ const NAV_ITEMS: Array<{
   icon: typeof BookOpen;
   badge?: string;
 }> = [
-  { id: "chat", label: "Ask AI", icon: MessageSquare, badge: "Next" },
+  { id: "chat", label: "Ask AI", icon: MessageSquare },
   { id: "library", label: "Source Library", icon: BookOpen },
   { id: "readiness", label: "System Readiness", icon: Activity },
 ];

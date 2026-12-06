@@ -1,7 +1,7 @@
 import type { WorkspaceOrganizationOption } from "@eka/shared";
-import { MessageSquare, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AppShell, type NavSection } from "./app/AppShell";
+import { ChatWorkspaceView } from "./features/chat/ChatWorkspaceView";
 import { SourceLibraryView } from "./features/documents/SourceLibraryView";
 import { SystemReadinessView } from "./features/readiness/SystemReadinessView";
 import { fetchWorkspaceContext, type AuthContextHeaders } from "./services/documentsApi";
@@ -12,6 +12,7 @@ export function App() {
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [contextError, setContextError] = useState<string | null>(null);
+  const [jumpDocumentId, setJumpDocumentId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -55,17 +56,33 @@ export function App() {
     setSelectedOrgId(orgId);
     const nextOrg = organizations.find((o) => o.organizationId === orgId);
     setSelectedUserId(nextOrg?.members[0]?.userId ?? null);
+    setJumpDocumentId(null);
   }
+
+  function handleOpenCitedDocument(documentId: string) {
+    setJumpDocumentId(documentId);
+    setActiveSection("library");
+  }
+
+  const contextKey = authContext ? `${authContext.organizationId}:${authContext.userId}` : "anon";
 
   return (
     <AppShell
       activeSection={activeSection}
-      onSelectSection={setActiveSection}
+      onSelectSection={(section) => {
+        if (section !== "library") {
+          setJumpDocumentId(null);
+        }
+        setActiveSection(section);
+      }}
       organizations={organizations}
       selectedOrgId={selectedOrgId}
       selectedUserId={selectedUserId}
       onSelectOrg={handleSelectOrg}
-      onSelectUser={setSelectedUserId}
+      onSelectUser={(userId) => {
+        setSelectedUserId(userId);
+        setJumpDocumentId(null);
+      }}
     >
       {contextError && (
         <div
@@ -76,30 +93,20 @@ export function App() {
         </div>
       )}
 
-      {activeSection === "library" && <SourceLibraryView auth={authContext} />}
+      {activeSection === "library" && (
+        <SourceLibraryView
+          key={`${contextKey}:${jumpDocumentId ?? "none"}`}
+          auth={authContext}
+          initialSelectedDocumentId={jumpDocumentId}
+        />
+      )}
 
       {activeSection === "chat" && (
-        <section className="rounded-2xl border border-white/10 bg-[#121726] p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-300 ring-1 ring-indigo-500/30">
-            <MessageSquare className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 text-lg font-semibold text-slate-100">
-            Ask AI Workspace (Coming in SCRUM-23)
-          </h2>
-          <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-slate-400">
-            Once semantic &amp; hybrid retrieval and RAG orchestration land in Epic 3, you can ask
-            natural language questions against documents uploaded in Source Library with live SSE
-            streaming and source citations.
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveSection("library")}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#5b6cfa] to-[#6e56cf] px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-500/20"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Go to Source Library
-          </button>
-        </section>
+        <ChatWorkspaceView
+          key={contextKey}
+          auth={authContext}
+          onOpenDocument={handleOpenCitedDocument}
+        />
       )}
 
       {activeSection === "readiness" && <SystemReadinessView />}
