@@ -16,6 +16,9 @@ import type { DocumentService } from "./modules/documents/document.service.js";
 import { createDocumentsRouter } from "./modules/documents/documents.routes.js";
 import { createHealthRouter } from "./modules/health/health.routes.js";
 import type { IngestionService } from "./modules/ingestion/ingestion.service.js";
+import { createIngestionRouter } from "./modules/ingestion/ingestion.routes.js";
+import type { IngestionWorker } from "./modules/ingestion/ingestionWorker.js";
+import type { DocumentRepository } from "./modules/documents/document.repository.js";
 import type { OrganizationService } from "./modules/organizations/organization.service.js";
 import { createOrganizationsRouter } from "./modules/organizations/organizations.routes.js";
 import { createRagRouter } from "./modules/rag/rag.routes.js";
@@ -54,8 +57,14 @@ export interface AppDependencies {
   documents?: {
     documentService: DocumentService;
     ingestionService?: IngestionService;
+    ingestionWorker?: Pick<IngestionWorker, "enqueue" | "runAndWait">;
     resolveAuthContext: RequestContextResolver;
     maxUploadBytes: number;
+  };
+  ingestion?: {
+    ingestionWorker: Pick<IngestionWorker, "getTelemetry">;
+    documentRepo: Pick<DocumentRepository, "countIngestionJobsByStatusForOrg">;
+    resolveAuthContext: RequestContextResolver;
   };
   retrieval?: {
     retrievalService: RetrievalService;
@@ -151,6 +160,10 @@ export function createApp(deps: AppDependencies): Express {
 
   if (deps.documents) {
     app.use("/api/documents", createDocumentsRouter(deps.documents));
+  }
+
+  if (deps.ingestion) {
+    app.use("/api/ingestion", createIngestionRouter(deps.ingestion));
   }
 
   if (deps.retrieval) {

@@ -52,6 +52,11 @@ const envSchema = z
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(3600000).default(60000),
     RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(5).max(10000).default(120),
     AUTH_RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().min(3).max(1000).default(20),
+    INGESTION_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(2),
+    INGESTION_QUEUE_MAX_SIZE: z.coerce.number().int().min(1).max(1000).default(50),
+    INGESTION_JOB_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+    INGESTION_JOB_RETRY_DELAY_MS: z.coerce.number().int().min(50).max(60000).default(500),
+    INGESTION_STALE_JOB_TIMEOUT_MS: z.coerce.number().int().min(5000).max(3600000).default(300000),
   })
   .refine((data) => data.INGESTION_CHUNK_OVERLAP_CHARS < data.INGESTION_CHUNK_SIZE_CHARS, {
     message: "INGESTION_CHUNK_OVERLAP_CHARS must be strictly less than INGESTION_CHUNK_SIZE_CHARS",

@@ -530,6 +530,95 @@ export function createDocumentRepository(prisma: PrismaClient) {
       });
       return result.count;
     },
+
+    async markJobQueued(
+      documentId: string,
+      organizationId: string,
+      jobId: string,
+      errorMessage: string | null = null,
+    ): Promise<void> {
+      await prisma.$transaction([
+        prisma.ingestionJob.updateMany({
+          where: { id: jobId, organizationId },
+          data: {
+            status: "QUEUED",
+            errorMessage,
+          },
+        }),
+        prisma.document.updateMany({
+          where: { id: documentId, organizationId },
+          data: {
+            status: "PENDING",
+            errorMessage,
+          },
+        }),
+      ]);
+    },
+
+    async findRecoverableJobs(staleBefore: Date): Promise<
+      Array<{
+        id: string;
+        documentId: string;
+        organizationId: string;
+        status: IngestionJobStatus;
+        document: { uploadedById: string };
+      }>
+    > {
+      return prisma.ingestionJob.findMany({
+        where: {
+          OR: [
+            { status: "QUEUED" },
+            {
+              status: "PROCESSING",
+              updatedAt: { lt: staleBefore },
+            },
+          ],
+        },
+        select: {
+          id: true,
+          documentId: true,
+          organizationId: true,
+          status: true,
+          document: {
+            select: { uploadedById: true },
+          },
+        },
+        orderBy: { createdAt: "asc" },
+        take: 100,
+      });
+    },
+
+    async countIngestionJobsByStatusForOrg(organizationId: string): Promise<{
+      queuedJobs: number;
+      processingJobs: number;
+      completedJobs: number;
+      failedJobs: number;
+    }> {
+      const grouped = await prisma.ingestionJob.groupBy({
+        by: ["status"],
+        where: { organizationId },
+        _count: { _all: true },
+      });
+
+      const counts = {
+        queuedJobs: 0,
+        processingJobs: 0,
+        completedJobs: 0,
+        failedJobs: 0,
+      };
+      for (const row of grouped) {
+        if (row.status === "QUEUED") {
+          counts.queuedJobs = row._count._all;
+        } else if (row.status === "PROCESSING") {
+          counts.processingJobs = row._count._all;
+        } else if (row.status === "COMPLETED") {
+          counts.completedJobs = row._count._all;
+        } else if (row.status === "FAILED") {
+          counts.failedJobs = row._count._all;
+        }
+      }
+      return counts;
+    },
   };
 }
 
