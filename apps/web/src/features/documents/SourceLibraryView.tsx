@@ -28,6 +28,7 @@ import { UploadDropzoneCard, type UploadSubmission } from "./UploadDropzoneCard"
 
 interface SourceLibraryViewProps {
   auth: AuthContextHeaders | null;
+  initialSelectedDocumentId?: string | null;
 }
 
 type StatusFilter = "ALL" | DocumentStatusType;
@@ -46,7 +47,10 @@ function getFileTypeBadge(
   return { label: "TXT", color: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" };
 }
 
-export function SourceLibraryView({ auth }: SourceLibraryViewProps) {
+export function SourceLibraryView({
+  auth,
+  initialSelectedDocumentId = null,
+}: SourceLibraryViewProps) {
   const [documents, setDocuments] = useState<DocumentSummaryDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -57,7 +61,7 @@ export function SourceLibraryView({ auth }: SourceLibraryViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => initialSelectedDocumentId);
   const [statusDetail, setStatusDetail] = useState<DocumentStatusResponseData | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
 
@@ -103,6 +107,17 @@ export function SourceLibraryView({ auth }: SourceLibraryViewProps) {
           setDocuments(items);
           setErrorMessage(null);
           setLoading(false);
+          if (initialSelectedDocumentId) {
+            void getDocumentStatus(auth, initialSelectedDocumentId, controller.signal)
+              .then((detail) => {
+                if (active) {
+                  setStatusDetail(detail);
+                }
+              })
+              .catch(() => {
+                // Ignore status fetch failure when jumping from citation
+              });
+          }
         }
       })
       .catch((err) => {
@@ -116,7 +131,7 @@ export function SourceLibraryView({ auth }: SourceLibraryViewProps) {
       active = false;
       controller.abort();
     };
-  }, [auth]);
+  }, [auth, initialSelectedDocumentId]);
 
   // Poll status automatically while any document is PENDING or PROCESSING
   const hasInFlightDocs = useMemo(
@@ -350,9 +365,9 @@ export function SourceLibraryView({ auth }: SourceLibraryViewProps) {
 
       {/* Search, Filter & Document Library Split Layout */}
       <div className={`grid gap-5 ${selectedDocument ? "xl:grid-cols-[1.45fr_1fr]" : ""}`}>
-        <section className="rounded-2xl border border-white/10 bg-[#121726] p-5">
+        <section className="min-w-0 rounded-2xl border border-white/10 bg-[#121726] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="relative min-w-[220px] flex-1">
+            <div className="relative w-full min-w-0 flex-1 sm:min-w-[220px]">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-500" />
               <input
                 type="search"
