@@ -1,5 +1,6 @@
 import type { AuditLogEntryDto, AuditLogListResponseData } from "@eka/shared";
 import type { Prisma } from "../../generated/prisma/client.js";
+import { sanitizeAuditMetadata } from "../../shared/securityRedaction.js";
 import type { AuditRepository } from "./audit.repository.js";
 
 export interface RecordAuditEventParams {
@@ -12,30 +13,6 @@ export interface RecordAuditEventParams {
   ipAddress?: string | null;
 }
 
-const SENSITIVE_METADATA_KEYS = new Set([
-  "password",
-  "passwordhash",
-  "accesstoken",
-  "refreshtoken",
-  "token",
-  "secret",
-  "authorization",
-]);
-
-function sanitizeMetadata(raw?: Record<string, unknown>): Record<string, unknown> {
-  if (!raw) {
-    return {};
-  }
-  const clean: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(raw)) {
-    if (SENSITIVE_METADATA_KEYS.has(key.toLowerCase())) {
-      continue;
-    }
-    clean[key] = value;
-  }
-  return clean;
-}
-
 export function createAuditService(auditRepo: AuditRepository) {
   return {
     async recordEvent(params: RecordAuditEventParams): Promise<void> {
@@ -46,7 +23,7 @@ export function createAuditService(auditRepo: AuditRepository) {
           action: params.action,
           resourceType: params.resourceType,
           resourceId: params.resourceId ?? null,
-          metadata: sanitizeMetadata(params.metadata) as Prisma.InputJsonValue,
+          metadata: sanitizeAuditMetadata(params.metadata) as Prisma.InputJsonValue,
           ipAddress: params.ipAddress ?? null,
         });
       } catch (err) {

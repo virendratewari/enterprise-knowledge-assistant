@@ -122,6 +122,14 @@ export function assembleRagContext(input: AssembleContextInput): AssembledContex
 }
 
 /**
+ * Neutralizes XML-like delimiter tags inside untrusted context or query strings so retrieved text
+ * cannot break out of `<context>` / `<question>` boundaries.
+ */
+export function sanitizePromptBoundaryTags(text: string): string {
+  return text.replace(/<\s*(\/?\s*(?:context|question|system|instructions))\s*>/gi, "[$1]");
+}
+
+/**
  * Builds grounded system + bounded history + user prompt messages with prompt-injection defenses.
  */
 export function buildRagPromptMessages(input: BuildRagPromptInput): LlmChatMessage[] {
@@ -141,13 +149,16 @@ export function buildRagPromptMessages(input: BuildRagPromptInput): LlmChatMessa
   );
   const boundedHistory = maxHistoryTurns === 0 ? [] : filteredHistory.slice(-(maxHistoryTurns * 2));
 
+  const safeContextText = sanitizePromptBoundaryTags(input.contextText);
+  const safeQuery = sanitizePromptBoundaryTags(input.query);
+
   const userPrompt = [
     "<context>",
-    input.contextText,
+    safeContextText,
     "</context>",
     "",
     "<question>",
-    input.query,
+    safeQuery,
     "</question>",
   ].join("\n");
 
