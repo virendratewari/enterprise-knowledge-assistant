@@ -1,102 +1,176 @@
-import type { WorkspaceOrganizationOption } from "@eka/shared";
-import { useEffect, useMemo, useState } from "react";
+import { Loader2, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 import { AppShell, type NavSection } from "./app/AppShell";
+import { useAuth } from "./app/AuthContext";
+import { AccessManagementView } from "./features/access/AccessManagementView";
+import { AuthScreen } from "./features/auth/AuthScreen";
 import { ChatWorkspaceView } from "./features/chat/ChatWorkspaceView";
 import { SourceLibraryView } from "./features/documents/SourceLibraryView";
 import { SystemReadinessView } from "./features/readiness/SystemReadinessView";
-import { fetchWorkspaceContext, type AuthContextHeaders } from "./services/documentsApi";
+import {
+  isAuthRoute,
+  normalizeAppPath,
+  useRouteNavigation,
+  type ProtectedRoutePath,
+} from "./hooks/useRouteNavigation";
+
+function routeToSection(path: ProtectedRoutePath): NavSection {
+  switch (path) {
+    case "/chat":
+      return "chat";
+    case "/access":
+      return "access";
+    case "/readiness":
+      return "readiness";
+    case "/library":
+    default:
+      return "library";
+  }
+}
+
+function sectionToRoute(section: NavSection): ProtectedRoutePath {
+  switch (section) {
+    case "chat":
+      return "/chat";
+    case "access":
+      return "/access";
+    case "readiness":
+      return "/readiness";
+    case "library":
+    default:
+      return "/library";
+  }
+}
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>("library");
-  const [organizations, setOrganizations] = useState<WorkspaceOrganizationOption[]>([]);
-  const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
-  const [contextError, setContextError] = useState<string | null>(null);
+  const {
+    session,
+    initializing,
+    activeMembership,
+    isAdmin,
+    canWriteContent,
+    switchOrganization,
+    logout,
+  } = useAuth();
+  const { routePath, navigate } = useRouteNavigation();
+
+  const [intendedRoute, setIntendedRoute] = useState<ProtectedRoutePath>(() => {
+    const initial = normalizeAppPath(window.location.pathname);
+    return isAuthRoute(initial) ? "/library" : initial;
+  });
   const [jumpDocumentId, setJumpDocumentId] = useState<string | null>(null);
+  const [switchingOrg, setSwitchingOrg] = useState(false);
+  const [orgSwitchError, setOrgSwitchError] = useState<string | null>(null);
 
+  // Sync URL bar for protected-route redirects without calling setState in useEffect
   useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-
-    void fetchWorkspaceContext(controller.signal)
-      .then((data) => {
-        if (!active) {
-          return;
-        }
-        setOrganizations(data.organizations);
-        const firstOrg = data.organizations[0];
-        if (firstOrg) {
-          setSelectedOrgId(firstOrg.organizationId);
-          setSelectedUserId(firstOrg.members[0]?.userId ?? null);
-        }
-      })
-      .catch((err) => {
-        if (active && !(err instanceof DOMException && err.name === "AbortError")) {
-          setContextError(err instanceof Error ? err.message : "Failed to load workspace context");
-        }
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, []);
-
-  const authContext = useMemo<AuthContextHeaders | null>(() => {
-    if (!selectedOrgId || !selectedUserId) {
-      return null;
+    if (initializing) {
+      return;
     }
-    return {
-      organizationId: selectedOrgId,
-      userId: selectedUserId,
-    };
-  }, [selectedOrgId, selectedUserId]);
+    if (!session && !isAuthRoute(routePath)) {
+      if (window.location.pathname !== "/login") {
+        window.history.replaceState(null, "", "/login");
+      }
+      return;
+    }
+    if (session && isAuthRoute(routePath)) {
+      if (window.location.pathname !== intendedRoute) {
+        window.history.replaceState(null, "", intendedRoute);
+      }
+    }
+  }, [initializing, intendedRoute, routePath, session]);
 
-  function handleSelectOrg(orgId: string) {
-    setSelectedOrgId(orgId);
-    const nextOrg = organizations.find((o) => o.organizationId === orgId);
-    setSelectedUserId(nextOrg?.members[0]?.userId ?? null);
+  if (initializing) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0b0e17] px-4 text-slate-200">
+        <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#5b6cfa] to-[#7c3aed] text-white shadow-lg shadow-indigo-500/25">
+          <Sparkles className="h-5 w-5" />
+        </div>
+        <div className="mt-4 flex items-center gap-2 text-xs text-slate-400">
+          <Loader2 className="h-4 w-4 animate-spin text-indigo-300" />
+          Verifying workspace session...
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    const authMode = routePath === "/register" ? "/register" : "/login";
+    return (
+      <AuthScreen
+        mode={authMode}
+        onSwitchMode={(nextMode) => navigate(nextMode)}
+        onAuthenticated={() => {
+          setOrgSwitchError(null);
+          navigate(intendedRoute, { replace: true });
+        }}
+      />
+    );
+  }
+
+  const protectedPath: ProtectedRoutePath = isAuthRoute(routePath) ? intendedRoute : routePath;
+  const activeSection = routeToSection(protectedPath);
+  const contextKey = `${session.user.id}:${session.activeOrganizationId}`;
+
+  async function handleSwitchOrg(organizationId: string) {
+    setSwitchingOrg(true);
+    setOrgSwitchError(null);
     setJumpDocumentId(null);
+    try {
+      await switchOrganization(organizationId);
+    } catch (err) {
+      setOrgSwitchError(err instanceof Error ? err.message : "Failed to switch organization");
+    } finally {
+      setSwitchingOrg(false);
+    }
+  }
+
+  function handleSelectSection(section: NavSection) {
+    if (section !== "library") {
+      setJumpDocumentId(null);
+    }
+    const nextPath = sectionToRoute(section);
+    setIntendedRoute(nextPath);
+    navigate(nextPath);
   }
 
   function handleOpenCitedDocument(documentId: string) {
     setJumpDocumentId(documentId);
-    setActiveSection("library");
+    setIntendedRoute("/library");
+    navigate("/library");
   }
-
-  const contextKey = authContext ? `${authContext.organizationId}:${authContext.userId}` : "anon";
 
   return (
     <AppShell
       activeSection={activeSection}
-      onSelectSection={(section) => {
-        if (section !== "library") {
-          setJumpDocumentId(null);
-        }
-        setActiveSection(section);
-      }}
-      organizations={organizations}
-      selectedOrgId={selectedOrgId}
-      selectedUserId={selectedUserId}
-      onSelectOrg={handleSelectOrg}
-      onSelectUser={(userId) => {
-        setSelectedUserId(userId);
+      onSelectSection={handleSelectSection}
+      session={session}
+      activeMembership={activeMembership}
+      switchingOrg={switchingOrg}
+      onSwitchOrganization={(orgId) => void handleSwitchOrg(orgId)}
+      onLogout={() => {
         setJumpDocumentId(null);
+        setOrgSwitchError(null);
+        setIntendedRoute("/library");
+        logout("You have been signed out.");
+        navigate("/login", { replace: true });
       }}
     >
-      {contextError && (
+      {orgSwitchError && (
         <div
           role="alert"
           className="mb-5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
         >
-          <strong>Workspace context error:</strong> {contextError}
+          <strong>Organization switch error:</strong> {orgSwitchError}
         </div>
       )}
 
       {activeSection === "library" && (
         <SourceLibraryView
           key={`${contextKey}:${jumpDocumentId ?? "none"}`}
-          auth={authContext}
+          auth={session}
+          isAdmin={isAdmin}
+          canWrite={canWriteContent}
           initialSelectedDocumentId={jumpDocumentId}
         />
       )}
@@ -104,10 +178,13 @@ export function App() {
       {activeSection === "chat" && (
         <ChatWorkspaceView
           key={contextKey}
-          auth={authContext}
+          auth={session}
+          canWrite={canWriteContent}
           onOpenDocument={handleOpenCitedDocument}
         />
       )}
+
+      {activeSection === "access" && <AccessManagementView key={contextKey} />}
 
       {activeSection === "readiness" && <SystemReadinessView />}
     </AppShell>

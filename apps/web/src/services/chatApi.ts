@@ -1,6 +1,5 @@
 import type {
   ApiErrorResponse,
-  ApiSuccessResponse,
   ChatMessageListResponseData,
   ChatSessionListResponseData,
   ChatSessionSummaryDto,
@@ -11,7 +10,8 @@ import type {
   SendChatMessageRequestDto,
   SendChatMessageResponseData,
 } from "@eka/shared";
-import type { AuthContextHeaders } from "./documentsApi";
+import { parseApiJson, type ClientAuthSession } from "./authApi";
+import { authorizedFetch } from "./authSessionManager";
 
 export interface ChatStreamMetaEvent {
   sessionId: string;
@@ -27,97 +27,85 @@ export interface StreamChatCallbacks {
   signal?: AbortSignal;
 }
 
-function buildAuthHeaders(auth: AuthContextHeaders): Record<string, string> {
-  return {
-    "x-user-id": auth.userId,
-    "x-organization-id": auth.organizationId,
-  };
-}
-
-async function parseJsonResponse<T>(response: Response): Promise<T> {
-  const payload = (await response.json()) as ApiSuccessResponse<T> | ApiErrorResponse;
-  if (!response.ok || !payload.success) {
-    const message =
-      !payload.success && payload.error?.message
-        ? payload.error.message
-        : `Request failed with HTTP ${response.status}`;
-    throw new Error(message);
-  }
-  return payload.data;
-}
-
 export async function createChatSession(
-  auth: AuthContextHeaders,
+  auth: ClientAuthSession,
   title?: string,
   signal?: AbortSignal,
 ): Promise<ChatSessionSummaryDto> {
-  const response = await fetch("/api/chat/sessions", {
+  const response = await authorizedFetch(auth, "/api/chat/sessions", {
     method: "POST",
     headers: {
-      ...buildAuthHeaders(auth),
       "Content-Type": "application/json",
     },
     body: JSON.stringify(title && title.trim().length > 0 ? { title: title.trim() } : {}),
     ...(signal ? { signal } : {}),
   });
-  const data = await parseJsonResponse<CreateChatSessionResponseData>(response);
+  const data = await parseApiJson<CreateChatSessionResponseData>(response);
   return data.session;
 }
 
 export async function listChatSessions(
-  auth: AuthContextHeaders,
+  auth: ClientAuthSession,
   signal?: AbortSignal,
 ): Promise<ChatSessionSummaryDto[]> {
-  const response = await fetch("/api/chat/sessions", {
-    headers: buildAuthHeaders(auth),
+  const response = await authorizedFetch(auth, "/api/chat/sessions", {
     ...(signal ? { signal } : {}),
   });
-  const data = await parseJsonResponse<ChatSessionListResponseData>(response);
+  const data = await parseApiJson<ChatSessionListResponseData>(response);
   return data.sessions;
 }
 
 export async function deleteChatSession(
-  auth: AuthContextHeaders,
+  auth: ClientAuthSession,
   sessionId: string,
 ): Promise<DeleteChatSessionResponseData> {
-  const response = await fetch(`/api/chat/sessions/${encodeURIComponent(sessionId)}`, {
-    method: "DELETE",
-    headers: buildAuthHeaders(auth),
-  });
-  return parseJsonResponse<DeleteChatSessionResponseData>(response);
+  const response = await authorizedFetch(
+    auth,
+    `/api/chat/sessions/${encodeURIComponent(sessionId)}`,
+    {
+      method: "DELETE",
+    },
+  );
+  return parseApiJson<DeleteChatSessionResponseData>(response);
 }
 
 export async function listChatMessages(
-  auth: AuthContextHeaders,
+  auth: ClientAuthSession,
   sessionId: string,
   signal?: AbortSignal,
 ): Promise<ChatMessageListResponseData> {
-  const response = await fetch(`/api/chat/${encodeURIComponent(sessionId)}/messages`, {
-    headers: buildAuthHeaders(auth),
-    ...(signal ? { signal } : {}),
-  });
-  return parseJsonResponse<ChatMessageListResponseData>(response);
+  const response = await authorizedFetch(
+    auth,
+    `/api/chat/${encodeURIComponent(sessionId)}/messages`,
+    {
+      ...(signal ? { signal } : {}),
+    },
+  );
+  return parseApiJson<ChatMessageListResponseData>(response);
 }
 
 export async function streamChatMessage(
-  auth: AuthContextHeaders,
+  auth: ClientAuthSession,
   sessionId: string,
   payload: SendChatMessageRequestDto,
   callbacks: StreamChatCallbacks = {},
 ): Promise<SendChatMessageResponseData> {
-  const response = await fetch(`/api/chat/${encodeURIComponent(sessionId)}/messages`, {
-    method: "POST",
-    headers: {
-      ...buildAuthHeaders(auth),
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
+  const response = await authorizedFetch(
+    auth,
+    `/api/chat/${encodeURIComponent(sessionId)}/messages`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify({
+        ...payload,
+        stream: true,
+      }),
+      ...(callbacks.signal ? { signal: callbacks.signal } : {}),
     },
-    body: JSON.stringify({
-      ...payload,
-      stream: true,
-    }),
-    ...(callbacks.signal ? { signal: callbacks.signal } : {}),
-  });
+  );
 
   if (!response.ok) {
     let errorMessage = `Request failed with HTTP ${response.status}`;

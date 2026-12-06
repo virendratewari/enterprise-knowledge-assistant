@@ -19,6 +19,10 @@ test.describe("Source Library & UI/UX Validation", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
 
+    // Protected route shows Sign In until user authenticates
+    await expect(page.getByRole("button", { name: /Acme Admin/i })).toBeVisible();
+    await page.getByRole("button", { name: /Acme Admin/i }).click();
+
     await expect(page.getByRole("heading", { name: "Source Library" })).toBeVisible();
     await expect(page.locator("header").getByText("Acme Knowledge Corp")).toBeVisible();
     await expect(page.getByText("Platform Architecture Quickstart")).toBeVisible();
@@ -52,6 +56,7 @@ test.describe("Source Library & UI/UX Validation", () => {
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
+    await page.getByRole("button", { name: /Acme Admin/i }).click();
     await expect(page.getByText("Platform Architecture Quickstart")).toBeVisible();
 
     // Client-side validation rejects unsupported extensions
@@ -102,6 +107,7 @@ test.describe("Source Library & UI/UX Validation", () => {
   test("navigates to System Readiness and Ask AI views cleanly", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/");
+    await page.getByRole("button", { name: /Acme Admin/i }).click();
 
     await page.getByRole("button", { name: "Ask AI" }).click();
     await expect(page.getByRole("heading", { name: /Ask AI Workspace/i })).toBeVisible();

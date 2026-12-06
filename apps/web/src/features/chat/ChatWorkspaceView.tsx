@@ -12,12 +12,13 @@ import {
 } from "lucide-react";
 import { Fragment, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useChatWorkspace } from "../../hooks/useChatWorkspace";
-import type { AuthContextHeaders } from "../../services/documentsApi";
+import type { ClientAuthSession } from "../../services/authApi";
 import { ChatSessionSidebar } from "./ChatSessionSidebar";
 import { SourceCitationsPanel } from "./SourceCitationsPanel";
 
 interface ChatWorkspaceViewProps {
-  auth: AuthContextHeaders | null;
+  auth: ClientAuthSession | null;
+  canWrite?: boolean;
   onOpenDocument?: (documentId: string) => void;
 }
 
@@ -160,7 +161,11 @@ function MessageCard({
   );
 }
 
-export function ChatWorkspaceView({ auth, onOpenDocument }: ChatWorkspaceViewProps) {
+export function ChatWorkspaceView({
+  auth,
+  canWrite = true,
+  onOpenDocument,
+}: ChatWorkspaceViewProps) {
   const {
     sessions,
     activeSession,
@@ -343,7 +348,7 @@ export function ChatWorkspaceView({ auth, onOpenDocument }: ChatWorkspaceViewPro
             sessions={sessions}
             activeSessionId={activeSessionId}
             loading={loadingSessions}
-            disabled={!auth || streamingState.active}
+            disabled={!auth || !canWrite || streamingState.active}
             onCreateSession={() => void createNewSession()}
             onSelectSession={(id) => void selectSession(id)}
             onDeleteSession={(id) => void removeSession(id)}

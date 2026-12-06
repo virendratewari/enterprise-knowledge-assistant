@@ -13,7 +13,7 @@ import {
   listChatSessions,
   streamChatMessage,
 } from "../services/chatApi";
-import type { AuthContextHeaders } from "../services/documentsApi";
+import type { ClientAuthSession } from "../services/authApi";
 
 export interface ChatStreamingState {
   active: boolean;
@@ -54,7 +54,7 @@ function buildSessionTitleFromQuery(query: string): string {
   return `${cleaned.slice(0, 53).trimEnd()}...`;
 }
 
-export function useChatWorkspace(auth: AuthContextHeaders | null) {
+export function useChatWorkspace(auth: ClientAuthSession | null) {
   const [sessions, setSessions] = useState<ChatSessionSummaryDto[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(() => auth !== null);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
