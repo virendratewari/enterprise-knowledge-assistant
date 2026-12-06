@@ -5,6 +5,8 @@ import helmet from "helmet";
 import { createErrorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import type { RequestContextResolver } from "./middleware/requestContext.js";
 import { requestLogger } from "./middleware/requestLogger.js";
+import { createAuthRouter } from "./modules/auth/auth.routes.js";
+import type { AuthService } from "./modules/auth/auth.service.js";
 import { createChatRouter } from "./modules/chat/chat.routes.js";
 import type { ChatService } from "./modules/chat/chat.service.js";
 import type { DocumentService } from "./modules/documents/document.service.js";
@@ -15,6 +17,7 @@ import { createRagRouter } from "./modules/rag/rag.routes.js";
 import type { RagService } from "./modules/rag/rag.service.js";
 import { createRetrievalRouter } from "./modules/retrieval/retrieval.routes.js";
 import type { RetrievalService } from "./modules/retrieval/retrieval.service.js";
+import { createUsersRouter } from "./modules/users/users.routes.js";
 import type { Router } from "express";
 
 export interface AppDependencies {
@@ -23,6 +26,13 @@ export interface AppDependencies {
   checkDatabase: () => Promise<DependencyCheckResult>;
   checkOllama: () => Promise<DependencyCheckResult>;
   workspaceContextRouter?: Router;
+  auth?: {
+    authService: AuthService;
+  };
+  users?: {
+    authService: AuthService;
+    resolveAuthContext: RequestContextResolver;
+  };
   documents?: {
     documentService: DocumentService;
     ingestionService?: IngestionService;
@@ -67,6 +77,14 @@ export function createApp(deps: AppDependencies): Express {
 
   if (deps.workspaceContextRouter && deps.environment !== "production") {
     app.use("/api/workspace", deps.workspaceContextRouter);
+  }
+
+  if (deps.auth) {
+    app.use("/api/auth", createAuthRouter(deps.auth));
+  }
+
+  if (deps.users) {
+    app.use("/api/users", createUsersRouter(deps.users));
   }
 
   if (deps.documents) {

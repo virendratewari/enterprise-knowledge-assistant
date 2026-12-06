@@ -104,6 +104,19 @@ export function createOrganizationRepository(prisma: PrismaClient) {
         },
       });
     },
+
+    async listUserMemberships(userId: string) {
+      return prisma.membership.findMany({
+        where: { userId },
+        orderBy: { createdAt: "asc" },
+        include: {
+          organization: true,
+          membershipRoles: {
+            include: { role: true },
+          },
+        },
+      });
+    },
   };
 }
 

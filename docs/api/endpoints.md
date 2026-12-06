@@ -44,6 +44,13 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 - **`GET /api/chat/:id/messages`** — Returns session metadata and persisted messages ordered chronologically (`createdAt ASC`) with citations and `tokenUsage`.
 - **`POST /api/chat/:id/messages`** — Sends `{ "query": string, "mode"?: "semantic" | "keyword" | "hybrid", "topK"?: number, "minSimilarity"?: number, "documentIds"?: string[], "stream"?: boolean }`, loads prior session turns as history, and persists `(USER, ASSISTANT)` atomically only if generation succeeds. Set `"stream": true` or `Accept: text/event-stream` for SSE events (`meta`, `token`, `done`, or `error`).
 
+## Authentication & Users (`SCRUM-24`)
+
+- **`POST /api/auth/register`** — Registers a user (`{ "email", "name", "password", "organizationName"? }`), hashes password with salted `scrypt`, creates a workspace organization + `"ADMIN"` membership atomically, and returns `AuthSessionResponseData` (`201 Created`).
+- **`POST /api/auth/login`** — Authenticates `{ "email", "password", "organizationId"? }` and returns `AuthSessionResponseData` with Bearer `accessToken` (`900s`) and `refreshToken` (`604800s`).
+- **`POST /api/auth/refresh`** — Validates `{ "refreshToken" }` (`typ: "refresh"`), verifies user active status + organization membership, and returns fresh tokens (`200 OK`).
+- **`GET /api/users/me`** — Requires valid authentication (`Authorization: Bearer <token>`, or non-production dev headers when `AUTH_ALLOW_DEV_HEADER_BYPASS=true`). Returns current user profile (without `passwordHash`), `activeOrganizationId`, `roles`, and `memberships`.
+
 ## Development Workspace Context
 
-- **`GET /api/workspace/context`** _(non-production only)_ — Lists seeded/active organizations and member profiles (excluding credentials) so the frontend workspace switcher can attach valid `x-user-id` / `x-organization-id` headers prior to Phase 8 JWT authentication.
+- **`GET /api/workspace/context`** _(non-production only)_ — Lists seeded/active organizations and member profiles (excluding credentials) so the frontend workspace switcher can attach valid `x-user-id` / `x-organization-id` headers when `AUTH_ALLOW_DEV_HEADER_BYPASS=true`.

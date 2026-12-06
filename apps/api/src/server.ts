@@ -4,7 +4,10 @@ import { createDatabaseHealthChecker, createDatabasePool } from "./infrastructur
 import { createPrismaClient } from "./infrastructure/db/prisma.js";
 import { createOllamaClient } from "./infrastructure/ollama/client.js";
 import { createLocalFileStorage } from "./infrastructure/storage/fileStorage.js";
-import { createMembershipContextResolver } from "./middleware/requestContext.js";
+import { createAuthContextResolver } from "./middleware/requestContext.js";
+import { createAuthRepository } from "./modules/auth/auth.repository.js";
+import { createAuthService } from "./modules/auth/auth.service.js";
+import { createJwtTokenManager } from "./modules/auth/jwt.js";
 import { createChatRepository } from "./modules/chat/chat.repository.js";
 import { createChatService } from "./modules/chat/chat.service.js";
 import { createDocumentRepository } from "./modules/documents/document.repository.js";
@@ -18,6 +21,7 @@ import { createOllamaLlmProvider } from "./modules/rag/llmProvider.js";
 import { createRagService } from "./modules/rag/rag.service.js";
 import { createChunkVectorRepository } from "./modules/retrieval/chunkVector.repository.js";
 import { createRetrievalService } from "./modules/retrieval/retrieval.service.js";
+import { createUserRepository } from "./modules/users/user.repository.js";
 
 const env = getEnv();
 const pool = createDatabasePool(env.DATABASE_URL);
@@ -32,6 +36,20 @@ const ollamaClient = createOllamaClient({
 const maxUploadBytes = env.UPLOAD_MAX_FILE_SIZE_MB * 1024 * 1024;
 const fileStorage = createLocalFileStorage(resolveUploadDir(env.UPLOAD_DIR));
 const orgRepo = createOrganizationRepository(prisma);
+const userRepo = createUserRepository(prisma);
+const authRepo = createAuthRepository(prisma);
+const jwtManager = createJwtTokenManager({
+  accessSecret: env.JWT_SECRET,
+  refreshSecret: env.JWT_REFRESH_SECRET,
+  accessTtlSeconds: env.JWT_ACCESS_TTL_SECONDS,
+  refreshTtlSeconds: env.JWT_REFRESH_TTL_SECONDS,
+});
+const authService = createAuthService({
+  authRepo,
+  userRepo,
+  orgRepo,
+  jwtManager,
+});
 const documentRepo = createDocumentRepository(prisma);
 const chunkVectorRepo = createChunkVectorRepository(pool, env.OLLAMA_EMBED_DIMENSION);
 const textExtractor = createDocumentTextExtractor();
@@ -73,7 +91,14 @@ const retrievalService = createRetrievalService({
     hnswEfSearch: env.RETRIEVAL_HNSW_EF_SEARCH,
   },
 });
-const resolveAuthContext = createMembershipContextResolver(orgRepo);
+const allowDevHeaderBypass =
+  env.NODE_ENV !== "production" && env.AUTH_ALLOW_DEV_HEADER_BYPASS !== false;
+const resolveAuthContext = createAuthContextResolver({
+  jwtManager,
+  userRepo,
+  orgRepo,
+  allowDevHeaderBypass,
+});
 const llmProvider = createOllamaLlmProvider({
   baseUrl: env.OLLAMA_BASE_URL,
   modelName: env.OLLAMA_CHAT_MODEL,
@@ -104,6 +129,13 @@ const app = createApp({
   ...(env.NODE_ENV !== "production"
     ? { workspaceContextRouter: createWorkspaceContextRouter(prisma) }
     : {}),
+  auth: {
+    authService,
+  },
+  users: {
+    authService,
+    resolveAuthContext,
+  },
   documents: {
     documentService,
     ingestionService,
