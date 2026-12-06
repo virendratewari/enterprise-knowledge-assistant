@@ -9,6 +9,7 @@ import type {
   UserOrganizationMembershipDto,
 } from "@eka/shared";
 import { ConflictError, ForbiddenError, UnauthorizedError } from "../../shared/errors.js";
+import type { AuditService } from "../audit/audit.service.js";
 import type { OrganizationRepository } from "../organizations/organization.repository.js";
 import type { PublicUserRecord, UserRepository } from "../users/user.repository.js";
 import type { AuthRepository } from "./auth.repository.js";
@@ -20,6 +21,7 @@ export interface AuthServiceDeps {
   userRepo: Pick<UserRepository, "findById" | "findByEmailWithCredentials">;
   orgRepo: Pick<OrganizationRepository, "listUserMemberships">;
   jwtManager: JwtTokenManager;
+  auditService?: Pick<AuditService, "recordEvent">;
 }
 
 function toAuthenticatedUserDto(user: PublicUserRecord): AuthenticatedUserDto {
@@ -44,7 +46,7 @@ function buildUniqueOrganizationSlug(name: string): string {
 }
 
 export function createAuthService(deps: AuthServiceDeps) {
-  const { authRepo, userRepo, orgRepo, jwtManager } = deps;
+  const { authRepo, userRepo, orgRepo, jwtManager, auditService } = deps;
 
   function buildAuthSessionResponse(params: {
     user: PublicUserRecord;
@@ -71,7 +73,10 @@ export function createAuthService(deps: AuthServiceDeps) {
   }
 
   return {
-    async register(input: RegisterRequestDto): Promise<AuthSessionResponseData> {
+    async register(
+      input: RegisterRequestDto,
+      ipAddress?: string | null,
+    ): Promise<AuthSessionResponseData> {
       const normalizedEmail = input.email.trim().toLowerCase();
       const trimmedName = input.name.trim();
       const existing = await userRepo.findByEmailWithCredentials(normalizedEmail);
@@ -100,6 +105,16 @@ export function createAuthService(deps: AuthServiceDeps) {
         },
       ];
 
+      await auditService?.recordEvent({
+        organizationId: created.organization.id,
+        userId: created.user.id,
+        action: "AUTH_REGISTER",
+        resourceType: "user",
+        resourceId: created.user.id,
+        metadata: { email: created.user.email },
+        ipAddress: ipAddress ?? null,
+      });
+
       return buildAuthSessionResponse({
         user: created.user,
         activeOrganizationId: created.organization.id,
@@ -107,16 +122,35 @@ export function createAuthService(deps: AuthServiceDeps) {
       });
     },
 
-    async login(input: LoginRequestDto): Promise<AuthSessionResponseData> {
+    async login(
+      input: LoginRequestDto,
+      ipAddress?: string | null,
+    ): Promise<AuthSessionResponseData> {
       const normalizedEmail = input.email.trim().toLowerCase();
       const user = await userRepo.findByEmailWithCredentials(normalizedEmail);
 
       if (!user || !user.isActive) {
+        await auditService?.recordEvent({
+          organizationId: null,
+          userId: null,
+          action: "AUTH_LOGIN_FAILED",
+          resourceType: "auth",
+          metadata: { email: normalizedEmail, reason: "user_not_found_or_inactive" },
+          ipAddress: ipAddress ?? null,
+        });
         throw new UnauthorizedError("Invalid email or password");
       }
 
       const passwordMatches = await verifyPassword(input.password, user.passwordHash);
       if (!passwordMatches) {
+        await auditService?.recordEvent({
+          organizationId: null,
+          userId: user.id,
+          action: "AUTH_LOGIN_FAILED",
+          resourceType: "auth",
+          metadata: { email: normalizedEmail, reason: "invalid_password" },
+          ipAddress: ipAddress ?? null,
+        });
         throw new UnauthorizedError("Invalid email or password");
       }
 
@@ -141,6 +175,16 @@ export function createAuthService(deps: AuthServiceDeps) {
         throw new ForbiddenError("User does not belong to the requested organization");
       }
 
+      await auditService?.recordEvent({
+        organizationId: targetMembership.organizationId,
+        userId: user.id,
+        action: "AUTH_LOGIN",
+        resourceType: "user",
+        resourceId: user.id,
+        metadata: { roles: targetMembership.roles },
+        ipAddress: ipAddress ?? null,
+      });
+
       return buildAuthSessionResponse({
         user,
         activeOrganizationId: targetMembership.organizationId,
@@ -148,7 +192,10 @@ export function createAuthService(deps: AuthServiceDeps) {
       });
     },
 
-    async refresh(input: RefreshTokenRequestDto): Promise<AuthSessionResponseData> {
+    async refresh(
+      input: RefreshTokenRequestDto,
+      ipAddress?: string | null,
+    ): Promise<AuthSessionResponseData> {
       const claims = jwtManager.verifyRefreshToken(input.refreshToken);
       const user = await userRepo.findById(claims.sub);
       if (!user || !user.isActive) {
@@ -167,6 +214,15 @@ export function createAuthService(deps: AuthServiceDeps) {
       if (!activeMembership) {
         throw new ForbiddenError("Organization membership is no longer valid");
       }
+
+      await auditService?.recordEvent({
+        organizationId: activeMembership.organizationId,
+        userId: user.id,
+        action: "AUTH_REFRESH",
+        resourceType: "user",
+        resourceId: user.id,
+        ipAddress: ipAddress ?? null,
+      });
 
       return buildAuthSessionResponse({
         user,

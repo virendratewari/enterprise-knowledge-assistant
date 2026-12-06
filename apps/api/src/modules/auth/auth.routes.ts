@@ -52,7 +52,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
           : {}),
       };
 
-      const session = await deps.authService.register(payload);
+      const session = await deps.authService.register(payload, req.ip ?? null);
       sendSuccess(res, 201, session);
     } catch (error) {
       next(error);
@@ -74,7 +74,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
           : {}),
       };
 
-      const session = await deps.authService.login(payload);
+      const session = await deps.authService.login(payload, req.ip ?? null);
       sendSuccess(res, 200, session);
     } catch (error) {
       next(error);
@@ -92,7 +92,7 @@ export function createAuthRouter(deps: AuthRouterDeps): Router {
         refreshToken: parsed.data.refreshToken,
       };
 
-      const session = await deps.authService.refresh(payload);
+      const session = await deps.authService.refresh(payload, req.ip ?? null);
       sendSuccess(res, 200, session);
     } catch (error) {
       next(error);

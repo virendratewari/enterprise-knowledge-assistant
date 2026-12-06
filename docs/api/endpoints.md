@@ -51,6 +51,17 @@ Readiness check verifying PostgreSQL (`pgvector` extension) and Ollama (`nomic-e
 - **`POST /api/auth/refresh`** — Validates `{ "refreshToken" }` (`typ: "refresh"`), verifies user active status + organization membership, and returns fresh tokens (`200 OK`).
 - **`GET /api/users/me`** — Requires valid authentication (`Authorization: Bearer <token>`, or non-production dev headers when `AUTH_ALLOW_DEV_HEADER_BYPASS=true`). Returns current user profile (without `passwordHash`), `activeOrganizationId`, `roles`, and `memberships`.
 
+## Organization RBAC, Document Permissions & Audit Logs (`SCRUM-25`)
+
+- **`GET /api/organizations/members`** _(ADMIN role)_ — Lists members and assigned roles (`ADMIN`, `MEMBER`, `VIEWER`) in the active organization.
+- **`POST /api/organizations/members`** _(ADMIN role)_ — Adds an existing user by email (`{ "email": string, "roleNames"?: RoleNameType[] }`) to the organization.
+- **`PATCH /api/organizations/members/:userId/roles`** _(ADMIN role)_ — Replaces a member's assigned roles (`{ "roleNames": RoleNameType[] }`), preventing removal of the last organization admin (`409 Conflict`).
+- **`DELETE /api/organizations/members/:userId`** _(ADMIN role)_ — Removes a member from the organization, guarding against removing the last admin.
+- **`GET /api/documents/:id/permissions`** — Lists explicit `document_permissions` entries (uploader or `ADMIN` only).
+- **`POST /api/documents/:id/permissions`** — Grants/upserts `READ | WRITE | ADMIN` access on a document for a target organization `userId` or `roleName`.
+- **`DELETE /api/documents/:id/permissions/:permissionId`** — Revokes a `document_permissions` entry.
+- **`GET /api/audit-logs`** _(ADMIN role)_ — Queries tenant-scoped security audit logs (`?action=...&limit=...`).
+
 ## Development Workspace Context
 
 - **`GET /api/workspace/context`** _(non-production only)_ — Lists seeded/active organizations and member profiles (excluding credentials) so the frontend workspace switcher can attach valid `x-user-id` / `x-organization-id` headers when `AUTH_ALLOW_DEV_HEADER_BYPASS=true`.

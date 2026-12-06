@@ -89,6 +89,10 @@ export function createOrganizationRepository(prisma: PrismaClient) {
       });
     },
 
+    async findRoleByName(name: string): Promise<Role | null> {
+      return prisma.role.findUnique({ where: { name } });
+    },
+
     async getUserMembership(userId: string, organizationId: string) {
       return prisma.membership.findUnique({
         where: {
@@ -116,6 +120,53 @@ export function createOrganizationRepository(prisma: PrismaClient) {
           },
         },
       });
+    },
+
+    async listMembersForOrganization(organizationId: string) {
+      return prisma.membership.findMany({
+        where: { organizationId },
+        orderBy: { createdAt: "asc" },
+        include: {
+          user: {
+            select: {
+              id: true,
+              email: true,
+              name: true,
+              isActive: true,
+            },
+          },
+          membershipRoles: {
+            include: { role: true },
+          },
+        },
+      });
+    },
+
+    async replaceMembershipRoles(membershipId: string, roleIds: readonly string[]): Promise<void> {
+      await prisma.$transaction(async (tx) => {
+        await tx.membershipRole.deleteMany({
+          where: { membershipId },
+        });
+        if (roleIds.length > 0) {
+          await tx.membershipRole.createMany({
+            data: roleIds.map((roleId) => ({
+              membershipId,
+              roleId,
+            })),
+            skipDuplicates: true,
+          });
+        }
+      });
+    },
+
+    async removeMembership(userId: string, organizationId: string): Promise<boolean> {
+      const deleted = await prisma.membership.deleteMany({
+        where: {
+          userId,
+          organizationId,
+        },
+      });
+      return deleted.count > 0;
     },
   };
 }

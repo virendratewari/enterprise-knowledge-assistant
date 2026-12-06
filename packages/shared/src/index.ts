@@ -197,60 +197,6 @@ export interface RagQueryResponseData {
   };
 }
 
-export interface AuthenticatedUserDto {
-  id: string;
-  email: string;
-  name: string;
-  isActive: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface UserOrganizationMembershipDto {
-  organizationId: string;
-  organizationName: string;
-  organizationSlug: string;
-  roles: string[];
-}
-
-export interface RegisterRequestDto {
-  email: string;
-  password: string;
-  name: string;
-  organizationName?: string;
-}
-
-export interface LoginRequestDto {
-  email: string;
-  password: string;
-  organizationId?: string;
-}
-
-export interface RefreshTokenRequestDto {
-  refreshToken: string;
-}
-
-export interface AuthTokensDto {
-  accessToken: string;
-  refreshToken: string;
-  tokenType: "Bearer";
-  expiresInSeconds: number;
-}
-
-export interface AuthSessionResponseData {
-  user: AuthenticatedUserDto;
-  activeOrganizationId: string;
-  memberships: UserOrganizationMembershipDto[];
-  tokens: AuthTokensDto;
-}
-
-export interface CurrentUserProfileResponseData {
-  user: AuthenticatedUserDto;
-  activeOrganizationId: string;
-  roles: string[];
-  memberships: UserOrganizationMembershipDto[];
-}
-
 export type ChatMessageRoleType = "USER" | "ASSISTANT" | "SYSTEM";
 
 export interface ChatSessionSummaryDto {
@@ -372,4 +318,85 @@ export interface CurrentUserProfileResponseData {
   activeOrganizationId: string;
   roles: string[];
   memberships: UserOrganizationMembershipDto[];
+}
+
+export type RoleNameType = "ADMIN" | "MEMBER" | "VIEWER";
+
+export type DocumentAccessLevelType = "READ" | "WRITE" | "ADMIN";
+
+export interface DocumentPermissionDto {
+  id: string;
+  documentId: string;
+  organizationId: string;
+  userId: string | null;
+  userEmail: string | null;
+  userName: string | null;
+  roleId: string | null;
+  roleName: string | null;
+  accessLevel: DocumentAccessLevelType;
+  createdAt: string;
+}
+
+export interface GrantDocumentPermissionRequestDto {
+  userId?: string;
+  roleName?: RoleNameType;
+  accessLevel?: DocumentAccessLevelType;
+}
+
+export interface DocumentPermissionListResponseData {
+  documentId: string;
+  permissions: DocumentPermissionDto[];
+}
+
+export interface DeleteDocumentPermissionResponseData {
+  deleted: true;
+  permissionId: string;
+}
+
+export interface OrganizationMemberSummaryDto {
+  membershipId: string;
+  userId: string;
+  email: string;
+  name: string;
+  isActive: boolean;
+  roles: string[];
+  createdAt: string;
+}
+
+export interface OrganizationMembersListResponseData {
+  organizationId: string;
+  members: OrganizationMemberSummaryDto[];
+}
+
+export interface AddOrganizationMemberRequestDto {
+  email: string;
+  roleNames?: RoleNameType[];
+}
+
+export interface UpdateMemberRolesRequestDto {
+  roleNames: RoleNameType[];
+}
+
+export interface RemoveOrganizationMemberResponseData {
+  removed: true;
+  userId: string;
+  organizationId: string;
+}
+
+export interface AuditLogEntryDto {
+  id: string;
+  organizationId: string | null;
+  userId: string | null;
+  userEmail: string | null;
+  userName: string | null;
+  action: string;
+  resourceType: string;
+  resourceId: string | null;
+  metadata: Record<string, unknown>;
+  ipAddress: string | null;
+  createdAt: string;
+}
+
+export interface AuditLogListResponseData {
+  logs: AuditLogEntryDto[];
 }

@@ -1,6 +1,7 @@
 import type { CreateChatSessionRequestDto, SendChatMessageRequestDto } from "@eka/shared";
 import { Router, type Response } from "express";
 import { z } from "zod";
+import { requireContentWritePermission } from "../../middleware/rbac.js";
 import { getAuthContext, type RequestContextResolver } from "../../middleware/requestContext.js";
 import { AppError, ValidationError } from "../../shared/errors.js";
 import { sendSuccess } from "../../shared/http.js";
@@ -31,7 +32,7 @@ export interface ChatRouterDeps {
   isProduction?: boolean;
 }
 
-function parseSessionId(rawId: string | undefined): string {
+function parseSessionId(rawId: unknown): string {
   const result = sessionIdParamsSchema.safeParse({ id: rawId });
   if (!result.success) {
     throw new ValidationError(result.error.issues.map((issue) => issue.message).join("; "));
@@ -50,7 +51,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
 
   router.use(deps.resolveAuthContext);
 
-  router.post("/sessions", async (req, res, next) => {
+  router.post("/sessions", requireContentWritePermission, async (req, res, next) => {
     try {
       const auth = getAuthContext(res);
       const parsed = createSessionBodySchema.safeParse(req.body);
@@ -78,7 +79,7 @@ export function createChatRouter(deps: ChatRouterDeps): Router {
     }
   });
 
-  router.delete("/sessions/:id", async (req, res, next) => {
+  router.delete("/sessions/:id", requireContentWritePermission, async (req, res, next) => {
     try {
       const auth = getAuthContext(res);
       const sessionId = parseSessionId(req.params.id);
